@@ -39,4 +39,4 @@ class RunRecord(BaseModel):
     trace: Trace
     score: ScoreBreakdown
     metadata: RunMetadata
-    response: str | None = None  # the agent's final response, as the runner reported it
+    response: str | None = None  # the agent's final response; an object one, as JSON text

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import urllib.request
 from decimal import Decimal
 from typing import Any
 
@@ -115,10 +116,40 @@ def test_format_compliance_not_applicable(
     assert not check.applicable
 
 
-def test_invalid_output_schema_raises_contract_error() -> None:
+@pytest.mark.parametrize("response", ["{}", "not JSON", None])
+def test_invalid_output_schema_raises_whatever_the_response(response: str | None) -> None:
     contract = _with_task(output_schema={"type": 12})
     with pytest.raises(ContractValidationError, match="Invalid JSON Schema in task 't1'"):
-        evaluate(contract, response="{}", task_id="t1")
+        evaluate(contract, response=response, task_id="t1")
+
+
+@pytest.mark.parametrize("response", ['{"answer": NaN}', "Infinity", "-Infinity"])
+def test_format_compliance_rejects_nonstandard_json_constants(response: str) -> None:
+    contract = _with_task(output_schema={"type": ["object", "number"]})
+    [finding] = evaluate(contract, response=response, task_id="t1").format_compliance.findings
+    assert finding.message == "not valid JSON"
+
+
+def test_format_compliance_resolves_local_refs() -> None:
+    schema = {"$defs": {"answer": ANSWER_SCHEMA}, "$ref": "#/$defs/answer"}
+    check = evaluate(_with_task(output_schema=schema), response="{}", task_id="t1")
+    assert check.format_compliance.findings[0].message == "$: 'answer' is a required property"
+
+
+@pytest.mark.parametrize(
+    "ref", ["#/$defs/missing", "https://example.invalid/schema.json"], ids=["local", "remote"]
+)
+def test_unresolvable_ref_raises_contract_error_without_network(
+    ref: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fetched: list[object] = []
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, *_, **__: fetched.append(req))
+    contract = AgentContract(
+        name="agent", tools=[ToolDef(name="t", description="d", parameters={"$ref": ref})]
+    )
+    with pytest.raises(ContractValidationError, match="Unresolvable \\$ref in tool 't'"):
+        evaluate(contract, tool_step("s1", "t", {}))
+    assert fetched == []
 
 
 def test_score_is_share_of_applicable_checks_passed() -> None:
