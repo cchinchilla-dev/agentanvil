@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- pass^k over repeated runs (#24): `summarize_repeats` gives each scenario's pass rate, pass^k
+  and `flaky` flag, and their means over scenarios with a seeded bootstrap interval.
 - Objective evaluator (#10): `evaluate_objective` measures a run's latency, cost and tokens and
   checks it against the contract (tool-call arguments, response format, `rule` policies,
   constraints); its `score` is the share of applicable checks that pass.
