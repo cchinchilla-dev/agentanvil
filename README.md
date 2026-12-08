@@ -18,7 +18,7 @@ AgentAnvil tests LLM agents against a formal contract. The target design takes a
 AgentAnvil is portable across the LLM ecosystem. All LLM access goes through one `LLMBackend` boundary with two implementations:
 
 - **Direct providers** (available) — OpenAI, Anthropic, and Google through `DirectBackend`, a thin httpx adapter. No AgentLoom required, so it fits agents built with LangChain, LangGraph, CrewAI, or AutoGen without extra dependencies.
-- **AgentLoom** (planned, [#9](https://github.com/cchinchilla-dev/agentanvil/issues/9)) — [cchinchilla-dev/agentloom](https://github.com/cchinchilla-dev/agentloom) as backend, adding resilience (circuit breaker, rate limiter, fallback), observability (OpenTelemetry, Prometheus), and cost control.
+- **AgentLoom** (available) — [cchinchilla-dev/agentloom](https://github.com/cchinchilla-dev/agentloom) as backend, adding resilience (circuit breaker, rate limiter, fallback), observability (OpenTelemetry, Prometheus), and cost control.
 
 ## Install
 
@@ -26,7 +26,7 @@ AgentAnvil is portable across the LLM ecosystem. All LLM access goes through one
 # Core: contracts, DirectBackend, SubprocessRunner, record/replay
 pip install agentanvil
 
-# Installs AgentLoom alongside; the backend that uses it lands in 0.2.0 (#9)
+# AgentLoomBackend: AgentLoom's resilience, observability and budget
 pip install "agentanvil[agentloom]"
 
 # All optional extras
@@ -110,7 +110,7 @@ AgentAnvil
 ├── Contracts      — formal model of expected agent behaviour (YAML ↔ Pydantic)        available
 │                    static consistency analysis                                        planned (#4)
 ├── Backends       — LLMBackend boundary: DirectBackend                                 available
-│                    AgentLoomBackend                                                   planned (#9)
+│                    AgentLoomBackend                                                   available
 ├── Runner         — SubprocessRunner                                                   available
 │                    DockerRunner (#7); K8sRunner later                                 planned
 ├── Record/Replay  — deterministic replay envelope for LLM responses                    available
@@ -128,10 +128,10 @@ agentanvil
 ├── pydantic, httpx, pyyaml, typer, rich, anyio
 └── [extra: agentloom]
     └── agentloom
-        └── agentloom.contracts   (planned for AgentLoom 0.5.0 — shared types and observability names)
+        └── agentloom.contracts   (since AgentLoom 0.5.0 — shared types and observability names)
 ```
 
-`agentloom.contracts` will be the typed boundary between AgentLoom (which emits OTel traces and Prometheus metrics) and AgentAnvil (which consumes them). Its design is tracked in [agentloom#159](https://github.com/cchinchilla-dev/agentloom/issues/159); the `agentloom` extra will require it once AgentLoom 0.5.0 is on PyPI.
+`agentloom.contracts` is the typed boundary between AgentLoom (which emits OTel traces and Prometheus metrics) and AgentAnvil; `AgentLoomBackend` uses its stable types. Its design is tracked in [agentloom#159](https://github.com/cchinchilla-dev/agentloom/issues/159); the `agentloom` extra requires AgentLoom 0.5.0, the first release that ships it.
 
 With `DirectBackend`, AgentAnvil does not depend on AgentLoom at all; OpenTelemetry GenAI support for that path is planned.
 

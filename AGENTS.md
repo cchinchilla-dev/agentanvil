@@ -4,7 +4,7 @@ Project rules for contributors and AI coding assistants. Any assistant that read
 
 ## Build & test
 - `uv sync --group dev` — install (core only, no AgentLoom)
-- `uv sync --group dev --extra agentloom` — install with AgentLoom (its backend lands in 0.2.0, #9)
+- `uv sync --group dev --extra agentloom` — install with AgentLoom, for `AgentLoomBackend`
 - `uv sync --group dev --extra all` — install with every optional extra
 - `make check` — every CI gate in one go, check-only (no auto-fix)
 - `uv run pytest` — tests
@@ -20,11 +20,11 @@ Project rules for contributors and AI coding assistants. Any assistant that read
 
 **Models**: Pydantic v2 everywhere. No `Any` in public signatures. `from __future__ import annotations` at the top of every module that uses type hints.
 
-**LLM calls**: always go through the `LLMBackend` boundary in `src/agentanvil/backends/base.py`. Never import provider SDKs or call LLM HTTP endpoints directly from business logic. The one exception is the transport proxy (`record_replay/proxy.py`), which forwards OpenAI-compatible JSON with `httpx` because the payload on the wire is what it records. `DirectBackend` (httpx-only, no AgentLoom) is implemented; `AgentLoomBackend` (recommended once available, pulls resilience and observability from AgentLoom) is planned in #9.
+**LLM calls**: always go through the `LLMBackend` boundary in `src/agentanvil/backends/base.py`. Never import provider SDKs or call LLM HTTP endpoints directly from business logic. The one exception is the transport proxy (`record_replay/proxy.py`), which forwards OpenAI-compatible JSON with `httpx` because the payload on the wire is what it records. `DirectBackend` (httpx-only, no AgentLoom) and `AgentLoomBackend` (optional extra; pulls resilience, observability and budget enforcement from AgentLoom) are implemented.
 
 **Contracts**: the source of truth for what to test. Every module, current and planned (Generator, Evaluator, Reporter), derives its behaviour from the `AgentContract`.
 
-**Portability**: AgentAnvil must remain operable without AgentLoom. CI will run the test matrix with both backends once `AgentLoomBackend` exists (#15). A LangChain quickstart using `DirectBackend` must complete in under 10 minutes for a new user. Do not introduce hard dependencies on AgentLoom in core modules.
+**Portability**: AgentAnvil must remain operable without AgentLoom. CI runs the test matrix without extras and the whole suite once more with the `agentloom` extra. A LangChain quickstart using `DirectBackend` must complete in under 10 minutes for a new user. Do not introduce hard dependencies on AgentLoom in core modules.
 
 **Errors**: domain errors subclass `AgentAnvilError` (`BackendError`, `RunnerError`, `RecordingError`, `ContractValidationError`). No bare `ValueError` / `KeyError` for framework-level failures.
 
@@ -41,16 +41,17 @@ Implemented (0.1.x):
 - `core/run_record.py`, `core/report.py` — run metadata and report models
 - `backends/base.py` — `LLMBackend` ABC (the portability boundary)
 - `backends/direct.py` — httpx-only backend for OpenAI, Anthropic, Google
+- `backends/agentloom.py` — `AgentLoomBackend` over AgentLoom's provider gateway (`agentloom` extra); `_agentloom_adapter.py` translates the types
 - `record_replay/` — `RecordingBackend` and `MockBackend` for deterministic replay; transport proxy (`proxy.py`, `proxy_session.py`, `proxy_layers.py`, `proxy_log.py`, `normalize.py`; faults in `proxy_faults.py` and `perturb*.py`) for any runtime at the HTTP boundary
 - `runner/` — `Runner` ABC and `SubprocessRunner`
 - `exceptions.py` — `AgentAnvilError` hierarchy
 - `cli/main.py` — Typer CLI (`version`, `validate`, `proxy`; `run` is a placeholder)
 
-Planned (0.2.0, roadmap #18): `backends/agentloom.py` (#9), analyzer (#5), generator (#6), `DockerRunner` (#7), evaluator (#10, #11), reporter (#12). K8sRunner comes later.
+Planned (0.2.0, roadmap #18): analyzer (#5), generator (#6), `DockerRunner` (#7), evaluator (#10, #11), reporter (#12). K8sRunner comes later.
 
 ## Observability contract
 
-Shared types and observability names come from `agentloom.contracts`, a submodule of AgentLoom that ships with AgentLoom 0.5.0 (design in [agentloom#159](https://github.com/cchinchilla-dev/agentloom/issues/159); span and metric names stay experimental while the OpenTelemetry GenAI conventions are unstable). Import them when using the AgentLoom backend and never hardcode span attribute strings, so a rename on the AgentLoom side fails CI here instead of drifting silently. The temporary `agentloom>=0.4.0` pin in `pyproject.toml` does not provide it yet.
+Shared types and observability names come from `agentloom.contracts`, a submodule of AgentLoom that ships with AgentLoom 0.5.0 (design in [agentloom#159](https://github.com/cchinchilla-dev/agentloom/issues/159); span and metric names stay experimental while the OpenTelemetry GenAI conventions are unstable). Import them when using the AgentLoom backend and never hardcode span attribute strings, so a rename on the AgentLoom side fails CI here instead of drifting silently.
 
 With `DirectBackend`, AgentAnvil does not depend on AgentLoom; OpenTelemetry GenAI support for that path is planned.
 
@@ -63,7 +64,7 @@ Reviews (local assistant passes during development, and automated PR review) che
 3. **Backend boundary** — provider SDK imports or LLM HTTP calls outside `LLMBackend` implementations and the transport proxy.
 4. **Portability** — any import of `agentloom` outside the optional AgentLoom backend; it must stay guarded so `pip install agentanvil` works without extras.
 5. **Contract as source of truth** — hardcoded policies or criteria that should come from the `AgentContract`.
-6. **Observability names** — span attribute or metric strings hardcoded instead of imported from `agentloom.contracts` (once AgentLoom 0.5.0 ships it).
+6. **Observability names** — span attribute or metric strings hardcoded instead of imported from `agentloom.contracts`.
 7. **Errors** — framework-level failures raised as bare `ValueError` / `KeyError` instead of an `AgentAnvilError` subclass.
 8. **Tests** — real API calls (mock with `httpx.MockTransport`), sleeps used for synchronisation, record/replay tests that are not byte-for-byte deterministic.
 9. **Versions** — public API changes without a `CHANGELOG.md` entry; version bumps that skip one of `pyproject.toml` / `CHANGELOG.md` / `__version__`.
