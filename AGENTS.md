@@ -44,7 +44,7 @@ Implemented (0.1.x):
 - `backends/agentloom.py` — `AgentLoomBackend` over AgentLoom's provider gateway (`agentloom` extra); `_agentloom_adapter.py` translates the types
 - `record_replay/` — `RecordingBackend` and `MockBackend` for deterministic replay; transport proxy (`proxy.py`, `proxy_session.py`, `proxy_layers.py`, `proxy_log.py`, `normalize.py`; faults in `proxy_faults.py` and `perturb*.py`) for any runtime at the HTTP boundary
 - `runner/` — `Runner` ABC and `SubprocessRunner`
-- `evaluator/` — objective layer: `evaluate_objective` measures a `RunRecord` and checks it against the contract (`_checks.py`); result models in `results.py`
+- `evaluator/` — objective layer: `evaluate_objective` measures a `RunRecord` and checks it against the contract (`_checks.py`); result models in `results.py`; `repeated.py` summarises repeated runs (pass rate, pass^k, flaky scenarios)
 - `exceptions.py` — `AgentAnvilError` hierarchy
 - `cli/main.py` — Typer CLI (`version`, `validate`, `proxy`; `run` is a placeholder)
 
