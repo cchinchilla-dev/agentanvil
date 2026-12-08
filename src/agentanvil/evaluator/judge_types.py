@@ -32,6 +32,7 @@ class JudgeCall(BaseModel):
     error: str | None = None  # why there is no verdict
     latency_ms: int
     cost_usd: Decimal
+    priced: bool = True  # False: the judge model has no price, so `cost_usd` is 0, not its cost
 
 
 class JudgeResult(BaseModel):

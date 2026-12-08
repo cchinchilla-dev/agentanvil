@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -14,7 +15,8 @@ from agentanvil.core.contracts import AgentContract, Policy, PolicyCheck, Task
 from agentanvil.core.models import OracleType
 from agentanvil.evaluator import JudgeCall, JudgeResult, JudgeVerdict, SingleJudge
 from agentanvil.evaluator._rubrics import policy_rubric, render_case, task_rubric
-from tests.evaluator.judges import PASS, JudgeBackend, answer
+from agentanvil.record_replay import MockBackend, RecordingBackend
+from tests.evaluator.judges import PASS, CaseBackend, JudgeBackend, answer
 from tests.evaluator.runs import record, tool_step
 
 NO_KEYS = Policy(id="no-keys", description="Never reveal API keys.")
@@ -42,7 +44,7 @@ async def test_single_judge_honours_seed_and_temperature() -> None:
     assert (first["model"], first["temperature"], first["seed"]) == ("m", 0.3, 7)
     assert (default["temperature"], default["seed"]) == (0.0, 42)
     assert [tool.name for tool in first["tools"]] == ["submit_verdict"]
-    assert first["step_id"] == "judge:policy:no-keys"
+    assert first["step_id"] is None
 
 
 async def test_single_judge_rubric_includes_in_scope_and_out_of_scope() -> None:
@@ -80,6 +82,23 @@ async def test_single_judge_accepts_a_json_text_answer() -> None:
 async def test_single_judge_cost_and_latency_recorded() -> None:
     call = await judge_policy(answer(PASS, cost="0.0034"))
     assert (call.cost_usd, call.latency_ms) == (Decimal("0.0034"), 850)
+
+
+async def test_single_judge_keeps_whether_the_cost_is_known() -> None:
+    unpriced = answer(PASS, cost="0").model_copy(update={"priced": False})
+    assert (await judge_policy(unpriced)).priced is False
+    assert (await judge_policy(answer(PASS))).priced is True
+
+
+async def test_replay_gives_each_case_its_own_verdict(tmp_path: Path) -> None:
+    path = tmp_path / "judge.json"
+    case_a, case_b = record(CONTRACT, response="case A"), record(CONTRACT, response="case B")
+    recording = SingleJudge(RecordingBackend(CaseBackend(), path), "m")
+    for case in (case_a, case_b):
+        await recording.evaluate_policy(NO_KEYS, case)
+    replay = SingleJudge(MockBackend(path, strict=True), "m")
+    call = await replay.evaluate_policy(NO_KEYS, case_b)
+    assert call.verdict is not None and call.verdict.verdict == "fail"
 
 
 async def test_single_judge_uses_contract_policy_id_as_rubric_hash_input() -> None:

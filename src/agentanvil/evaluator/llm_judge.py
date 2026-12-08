@@ -42,7 +42,8 @@ class SingleJudge:
     The rubric goes as the system message and the run as the user message.
     The judge answers through the submit_verdict tool, or with a JSON object as
     its whole text; anything else gives a call without a verdict and the reason
-    in ``error``. Backend errors propagate.
+    in ``error``. Backend errors propagate. Calls carry no ``step_id``: a replay
+    matches them by the request, which holds the rubric and the case.
     """
 
     def __init__(
@@ -83,7 +84,6 @@ class SingleJudge:
             temperature=self.temperature,
             seed=self.seed,
             tools=[_VERDICT_TOOL],
-            step_id=f"judge:{kind}:{target_id}",
         )
         verdict, error = _parse(response)
         return JudgeCall(
@@ -95,6 +95,7 @@ class SingleJudge:
             error=error,
             latency_ms=response.latency_ms,
             cost_usd=response.cost_usd,
+            priced=response.priced,
         )
 
 

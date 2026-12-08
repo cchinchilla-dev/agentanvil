@@ -64,3 +64,15 @@ class JudgeBackend(FakeBackend):
             }
         )
         return await super().complete(messages, model=model)
+
+
+class CaseBackend(JudgeBackend):
+    """Passes the run whose response is "case A" and fails any other."""
+
+    def __init__(self) -> None:
+        super().__init__(answer(PASS))
+
+    async def complete(self, messages: list[Message], **kwargs: Any) -> LLMResponse:
+        await super().complete(messages, **kwargs)
+        passed = "case A" in str(messages[-1].content)
+        return answer(PASS | {"verdict": "pass" if passed else "fail"})
