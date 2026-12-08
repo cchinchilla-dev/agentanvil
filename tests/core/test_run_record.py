@@ -9,7 +9,7 @@ from agentanvil.core.contracts import AgentContract, Constraints, Policy, Severi
 from agentanvil.core.models import OracleType, Scenario, ScenarioCategory, ScoreBreakdown
 from agentanvil.core.report import Report, ReportFormat
 from agentanvil.core.run_record import RunMetadata, RunRecord
-from agentanvil.core.traces import LLMCallStep, Step, Trace
+from agentanvil.core.traces import LLMCallStep, Step, ToolCallStep, Trace
 
 
 def _sample_contract() -> AgentContract:
@@ -95,6 +95,30 @@ def test_run_record_json_round_trip_is_byte_stable() -> None:
     once = json.dumps(record.model_dump(mode="json"), sort_keys=True)
     twice = json.dumps(record.model_dump(mode="json"), sort_keys=True)
     assert once == twice
+
+
+def test_run_record_keeps_the_response_and_tool_arguments() -> None:
+    tool = ToolCallStep(tool_name="search", args_hash="h", success=True, arguments={"q": "anvil"})
+    trace = Trace(
+        run_id="run_1",
+        steps=[Step(step_id="step_0", type="tool_call", timestamp_ns=1, tool_call=tool)],
+    )
+    record = RunRecord(
+        run_id="run_1",
+        contract_hash="sha256:deadbeef",
+        contract=_sample_contract(),
+        scenario=_sample_scenario(),
+        trace=trace,
+        score=_sample_score(),
+        metadata=_sample_metadata(),
+        response='{"answer": 42}',
+    )
+
+    loaded = RunRecord.model_validate(record.model_dump(mode="json"))
+
+    assert loaded.response == '{"answer": 42}'
+    assert loaded.trace.steps[0].tool_call is not None
+    assert loaded.trace.steps[0].tool_call.arguments == {"q": "anvil"}
 
 
 def test_report_format_enum_exhaustive() -> None:

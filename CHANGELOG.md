@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Added
+- Objective evaluator (#10): `evaluate_objective` measures a run's latency, cost and tokens and
+  checks it against the contract (tool-call arguments, response format, `rule` policies,
+  constraints); its `score` is the share of applicable checks that pass.
+- Contract fields for those checks (#10): `tools`, `Policy.pattern`, `Task.output_schema`,
+  `Task.output_pattern` and `Scenario.task_id`; a run keeps its final `response` and each tool
+  call's `arguments`.
 - `AgentLoomBackend` (#9): routes calls through an AgentLoom `ProviderGateway`, with its
   fallback, circuit breaker and rate limits; `max_cost_usd` caps the spend and raises
   `BudgetExceededError`, which carries the response that crossed it.

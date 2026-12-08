@@ -31,6 +31,7 @@ class Scenario(BaseModel):
     category: ScenarioCategory
     policies_tested: list[str] = Field(default_factory=list)
     oracle: OracleType = OracleType.HYBRID
+    task_id: str | None = None  # the contract task this scenario exercises
 
 
 class ScoreBreakdown(BaseModel):
