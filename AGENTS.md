@@ -44,11 +44,11 @@ Implemented (0.1.x):
 - `backends/agentloom.py` — `AgentLoomBackend` over AgentLoom's provider gateway (`agentloom` extra); `_agentloom_adapter.py` translates the types
 - `record_replay/` — `RecordingBackend` and `MockBackend` for deterministic replay; transport proxy (`proxy.py`, `proxy_session.py`, `proxy_layers.py`, `proxy_log.py`, `normalize.py`; faults in `proxy_faults.py` and `perturb*.py`) for any runtime at the HTTP boundary
 - `runner/` — `Runner` ABC and `SubprocessRunner`
-- `evaluator/` — objective layer: `evaluate_objective` measures a `RunRecord` and checks it against the contract (`_checks.py`); result models in `results.py`; `repeated.py` summarises repeated runs (pass rate, pass^k, flaky scenarios)
+- `evaluator/` — objective layer: `evaluate_objective` measures a `RunRecord` and checks it against the contract (`_checks.py`); result models in `results.py`; LLM-judge layer: `SingleJudge` (`llm_judge.py`, rubrics in `_rubrics.py`, verdict models in `judge_types.py`); `repeated.py` summarises repeated runs (pass rate, pass^k, flaky scenarios)
 - `exceptions.py` — `AgentAnvilError` hierarchy
 - `cli/main.py` — Typer CLI (`version`, `validate`, `proxy`; `run` is a placeholder)
 
-Planned (0.2.0, roadmap #18): analyzer (#5), generator (#6), `DockerRunner` (#7), LLM-judge evaluator (#11), reporter (#12). K8sRunner comes later.
+Planned (0.2.0, roadmap #18): analyzer (#5), generator (#6), `DockerRunner` (#7), reporter (#12). K8sRunner comes later.
 
 ## Observability contract
 
