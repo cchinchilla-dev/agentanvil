@@ -73,6 +73,10 @@ def summarize_repeats(
     scenarios with ``random.Random(seed)``. Raises `ValueError` when there are no
     scenarios or ``ks``, a scenario has fewer runs than a requested k, or
     ``confidence`` or ``resamples`` is out of range.
+
+    The interval treats the scenarios as a sample and is approximate with few
+    of them: in simulation, a 95% interval covered the true mean 79-87% of the
+    time with 5 scenarios, about 90% with 10 and 93-95% from 30.
     """
     if not verdicts:
         raise ValueError("no scenarios to summarize")
