@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- `AgentLoomBackend` (#9): routes calls through an AgentLoom `ProviderGateway`, with its
+  fallback, circuit breaker and rate limits; `max_cost_usd` caps the spend and raises
+  `BudgetExceededError`, which carries the response that crossed it.
 - `DirectBackend` retries network errors and the statuses 408, 429, 500, 502,
   503, 504 and 529 (#8): it waits as long as the server asks (`retry-after-ms`,
   `Retry-After` in seconds or as a date, Google's `retryDelay`), or else with
@@ -47,6 +50,7 @@
   recorded entries for a call run out, instead of serving the last one again (#22).
 
 ### Changed
+- The `agentloom` extra requires `agentloom[observability]>=0.5.0` (#9).
 - `DirectBackend` raises `BackendError`, chained from the httpx error, when a
   call fails for good (a status it does not retry, its last attempt, a stream
   that breaks after its first chunk), instead of letting `httpx` errors through

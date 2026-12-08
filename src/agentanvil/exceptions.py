@@ -7,6 +7,12 @@ subclasses are domain-scoped: backends, runner, record/replay, contract.
 
 from __future__ import annotations
 
+from decimal import Decimal
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from agentanvil.backends.types import LLMResponse
+
 
 class AgentAnvilError(Exception):
     """Base class for every AgentAnvil exception."""
@@ -18,6 +24,23 @@ class BackendError(AgentAnvilError):
     Used for misconfiguration (unknown provider, missing credentials) and
     transport-level failures the backend cannot recover from.
     """
+
+
+class BudgetExceededError(BackendError):
+    """Raised when a backend has spent its ``max_cost_usd``.
+
+    ``response`` is the answer whose cost crossed the limit, so a caller can
+    keep it as a partial result; a call refused because the budget was already
+    spent has none.
+    """
+
+    def __init__(
+        self, limit_usd: Decimal, spent_usd: Decimal, response: LLMResponse | None = None
+    ) -> None:
+        self.limit_usd = limit_usd
+        self.spent_usd = spent_usd
+        self.response = response
+        super().__init__(f"Budget exceeded: spent ${spent_usd:.4f} of ${limit_usd:.4f}")
 
 
 class RunnerError(AgentAnvilError):
