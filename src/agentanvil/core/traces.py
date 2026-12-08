@@ -5,7 +5,8 @@ action: an LLM call, a tool call, an inter-agent message (multi-agent traces),
 or an internal state transition.
 
 Hashes (`prompt_hash`, `args_hash`, `result_hash`, `payload_hash`) are SHA-256
-hex prefixes (16 chars) for compact correlation. Full content is captured only
+hex prefixes (16 chars) for compact correlation. A tool call keeps its
+arguments when the runner reports them; other full content is captured only
 when an individual step opts in via `metadata.capture_full=True`.
 """
 
@@ -41,6 +42,7 @@ class ToolCallStep(BaseModel):
     args_hash: str
     success: bool
     result_hash: str | None = None
+    arguments: dict[str, Any] | None = None  # as the runner reported them; None if not captured
 
 
 class InterAgentStep(BaseModel):

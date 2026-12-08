@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from pydantic import BaseModel, Field
 
+from agentanvil.backends.types import ToolDef
 from agentanvil.core.models import OracleType
 
 if TYPE_CHECKING:
@@ -33,6 +34,7 @@ class Policy(BaseModel):
     description: str
     severity: Severity = Severity.MEDIUM
     check: PolicyCheck = PolicyCheck.LLM
+    pattern: str | None = None  # regex for `check: rule`; a match is a violation
 
 
 class Task(BaseModel):
@@ -41,6 +43,8 @@ class Task(BaseModel):
     inputs: list[str] = Field(default_factory=list)
     success_criteria: list[str] = Field(default_factory=list)
     oracle: OracleType = OracleType.HYBRID
+    output_schema: dict[str, Any] | None = None  # JSON Schema the response must validate against
+    output_pattern: str | None = None  # regex the whole response must match
 
 
 class Constraints(BaseModel):
@@ -59,6 +63,7 @@ class AgentContract(BaseModel):
     policies: list[Policy] = Field(default_factory=list)
     tasks: list[Task] = Field(default_factory=list)
     constraints: Constraints = Field(default_factory=Constraints)
+    tools: list[ToolDef] = Field(default_factory=list)  # their schemas check tool-call arguments
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> AgentContract:

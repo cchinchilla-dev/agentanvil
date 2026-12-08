@@ -1,5 +1,6 @@
 """Tests for AgentContract parsing and validation."""
 
+from agentanvil.backends.types import ToolDef
 from agentanvil.core.contracts import AgentContract, Constraints, Policy, Severity, Task
 from agentanvil.core.models import OracleType, Scenario, ScenarioCategory
 
@@ -66,6 +67,20 @@ def test_contract_roundtrip(tmp_path) -> None:
     assert loaded.constraints.max_latency_ms == 3000
 
 
+def test_contract_roundtrip_keeps_tools_patterns_and_output_format(tmp_path) -> None:
+    schema = {"type": "object", "required": ["answer"]}
+    original = AgentContract(
+        name="format-agent",
+        policies=[Policy(id="p1", description="No emails", check="rule", pattern=r"\S+@\S+")],
+        tasks=[Task(id="t1", description="Answer", output_schema=schema, output_pattern=r"\{.*\}")],
+        tools=[ToolDef(name="search", description="Search", parameters={"type": "object"})],
+    )
+    path = tmp_path / "contract.yaml"
+    original.to_yaml(path)
+
+    assert AgentContract.from_yaml(path) == original
+
+
 def test_scenario_defaults() -> None:
     s = Scenario(
         id="s1",
@@ -75,3 +90,4 @@ def test_scenario_defaults() -> None:
     )
     assert s.oracle == OracleType.HYBRID
     assert s.policies_tested == []
+    assert s.task_id is None

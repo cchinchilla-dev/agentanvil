@@ -117,7 +117,8 @@ AgentAnvil
 │                    transport proxy: any runtime, at the HTTP boundary                 unreleased
 ├── Analyzer       — static analysis of agent code (AST, no LLM required)               planned (#5)
 ├── Generator      — test scenarios from contract + agent profile                       planned (#6)
-├── Evaluator      — oracles: objective + LLM-judge panel + human (active sampling)     planned (#10, #11)
+├── Evaluator      — objective oracle: run measures + contract checks, no LLM           available
+│                    LLM-judge panel (#11); human (active sampling)                     planned
 └── Reporter       — HTML, JSON, and Markdown reports + CI quality gate                 planned (#12)
 ```
 
