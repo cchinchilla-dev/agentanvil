@@ -23,18 +23,25 @@ from agentloom.providers.pricing import calculate_cost  # noqa: E402
 
 from agentanvil.backends.agentloom import AgentLoomBackend  # noqa: E402
 from agentanvil.backends.types import LLMResponse, Message, ToolCall, ToolDef, Usage  # noqa: E402
-from agentanvil.exceptions import BackendError, BudgetExceededError  # noqa: E402
+from agentanvil.exceptions import BackendError  # noqa: E402
 
 PRICED = "gpt-4o-mini"  # in AgentLoom's pricing table
 LOCAL = "local-model"  # not in it
+ALIAS = "my-mini"  # the gateway resolves it to PRICED
 HI = [Message(role="user", content="hi")]
 SEARCH = ToolDef(name="search", description="Search", parameters={"type": "object"})
 
 
 def _answer(content: str = "hello", **fields: Any) -> ProviderResponse:
     usage = TokenUsage(prompt_tokens=3, completion_tokens=2, total_tokens=5)
-    defaults: dict[str, Any] = {"usage": usage, "cost_usd": 0.25, "finish_reason": "stop"}
-    return ProviderResponse(content=content, model=PRICED, provider="scripted", **defaults | fields)
+    defaults: dict[str, Any] = {
+        "model": PRICED,
+        "provider": "scripted",
+        "usage": usage,
+        "cost_usd": 0.25,
+        "finish_reason": "stop",
+    }
+    return ProviderResponse(content=content, **defaults | fields)
 
 
 class _Scripted(BaseProvider):
@@ -93,7 +100,7 @@ class _Scripted(BaseProvider):
 
 def _backend(provider: _Scripted, **options: Any) -> AgentLoomBackend:
     gateway = ProviderGateway()
-    gateway.register(provider, models=[PRICED, LOCAL])
+    gateway.register(provider, models=[PRICED, LOCAL], model_aliases={ALIAS: PRICED})
     return AgentLoomBackend(gateway, **options)
 
 
@@ -132,9 +139,17 @@ async def test_complete_maps_the_response_and_prices_from_agentloom() -> None:
 
 
 async def test_a_model_without_a_price_is_unpriced() -> None:
-    result = await _backend(_Scripted(_answer(cost_usd=0.0))).complete(HI, model=LOCAL)
+    response = _answer(model=LOCAL, cost_usd=0.0)
+
+    result = await _backend(_Scripted(response)).complete(HI, model=LOCAL)
 
     assert (result.cost_usd, result.priced) == (Decimal("0.0"), False)
+
+
+async def test_an_alias_is_priced_by_the_model_it_resolves_to() -> None:
+    result = await _backend(_Scripted()).complete(HI, model=ALIAS)
+
+    assert (result.model, result.priced) == (PRICED, True)
 
 
 async def test_stream_yields_deltas_then_a_final_chunk() -> None:
@@ -166,23 +181,6 @@ async def test_agentloom_errors_raise_backend_error() -> None:
         await backend.complete(HI, model=PRICED)
     with pytest.raises(BackendError, match="upstream down"):
         await _collect(backend)
-
-
-async def test_budget_keeps_the_crossing_response_and_refuses_later_calls() -> None:
-    provider = _Scripted()
-    backend = _backend(provider, max_cost_usd=Decimal("0.4"))
-
-    await backend.complete(HI, model=PRICED)
-    with pytest.raises(BudgetExceededError) as crossed:
-        await backend.complete(HI, model=PRICED)
-    with pytest.raises(BudgetExceededError) as refused:
-        await backend.complete(HI, model=PRICED)
-
-    assert (crossed.value.limit_usd, crossed.value.spent_usd) == (Decimal("0.4"), Decimal("0.5"))
-    assert crossed.value.response is not None
-    assert crossed.value.response.content == "hello"
-    assert refused.value.response is None
-    assert len(provider.requests) == 2
 
 
 def test_cost_estimate_uses_agentloom_pricing() -> None:

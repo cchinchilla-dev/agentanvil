@@ -90,14 +90,17 @@ class AgentLoomBackend(LLMBackend):
         start = time.monotonic_ns()
         if tools:
             # AgentLoom's adapters do not assemble streamed tool calls yet (agentloom#174),
-            # so a call with tools completes in one piece, as AgentLoom's own steps do.
+            # so a call with tools completes in one piece, as AgentLoom's own steps do. It is
+            # charged before the first yield: a caller may close the stream there.
             response = await self._complete(messages, model, temperature, max_tokens, tools)
-            if response.content:
+            full = self._to_llm_response(response, model=model, start_ns=start)
+            await self._charge(full)
+            if full.content:
                 yield adapter.text_delta(
-                    response.content,
-                    model=response.model or model,
-                    provider=response.provider,
-                    latency_ms=elapsed_ms(start),
+                    full.content,
+                    model=full.model,
+                    provider=full.provider,
+                    latency_ms=full.latency_ms,
                 )
         else:
             try:
@@ -116,11 +119,10 @@ class AgentLoomBackend(LLMBackend):
                     )
             except AgentLoomError as exc:
                 raise BackendError(f"AgentLoom: {exc}") from exc
-            response = chunks.to_provider_response()
-        final = self._to_llm_response(response, model=model, start_ns=start)
-        final = final.model_copy(update={"content": None})
-        await self._charge(final)
-        yield final
+            full = self._to_llm_response(chunks.to_provider_response(), model=model, start_ns=start)
+            # Charged with its text, which `BudgetExceededError` hands back as the partial result.
+            await self._charge(full)
+        yield full.model_copy(update={"content": None})
 
     def cost_estimate(
         self,
@@ -155,7 +157,8 @@ class AgentLoomBackend(LLMBackend):
     def _to_llm_response(
         self, response: ProviderResponse, *, model: str, start_ns: int
     ) -> LLMResponse:
-        priced = price_of(model, DEFAULT_PRICING) is not None
+        # The model the provider answered for: the gateway may have resolved an alias.
+        priced = price_of(response.model or model, DEFAULT_PRICING) is not None
         return adapter.to_llm_response(
             response, model=model, latency_ms=elapsed_ms(start_ns), priced=priced
         )
