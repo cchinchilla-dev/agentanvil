@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- LLM judge (#11): `SingleJudge` judges each `check: llm` policy and the scenario's `llm` or
+  `hybrid` task with a typed verdict, submitted as a tool call; `JudgeResult.score` averages them.
 - pass^k over repeated runs (#24): `summarize_repeats` gives each scenario's pass rate, pass^k
   and `flaky` flag, and their means over scenarios with a seeded bootstrap interval.
 - Objective evaluator (#10): `evaluate_objective` measures a run's latency, cost and tokens and
