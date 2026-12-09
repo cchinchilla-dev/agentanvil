@@ -18,7 +18,7 @@ against the vendor's API it raises, and so does `cost_estimate`.
 `has_price` tells whether the table has an entry for a model. A
 trailing-prefix fallback is applied so a dated suffix (e.g.
 `gpt-4o-2024-11-20`) gracefully matches a base entry (e.g. `gpt-4o`) when the
-dated entry is absent.
+dated entry is absent; the longest matching entry wins.
 """
 
 from __future__ import annotations
@@ -67,12 +67,10 @@ def _is_model_entry(key: str, value: Any) -> bool:
 def _find_entry(table: dict[str, Any], model: str) -> dict[str, Any] | None:
     entry = table.get(model)
     if entry is None or not isinstance(entry, dict):
-        # Prefix fallback: dated suffix matches its base entry.
-        for key, vals in table.items():
-            if not _is_model_entry(key, vals):
-                continue
-            if model.startswith(key):
-                entry = vals
+        # Prefix fallback, longest key first, so `gpt-5.4-mini-<date>` never takes `gpt-5.4`.
+        for key in sorted(table, key=len, reverse=True):
+            if _is_model_entry(key, table[key]) and model.startswith(key):
+                entry = table[key]
                 break
     return entry if isinstance(entry, dict) else None
 

@@ -6,6 +6,7 @@ response shaped like the vendor would.
 
 from __future__ import annotations
 
+import datetime
 import json
 from decimal import Decimal
 from typing import Any
@@ -13,6 +14,7 @@ from typing import Any
 import httpx
 import pytest
 
+from agentanvil.backends import pricing
 from agentanvil.backends.direct import DirectBackend
 from agentanvil.backends.pricing import cost_for, pricing_table_version
 from agentanvil.backends.types import Message
@@ -194,7 +196,10 @@ async def test_direct_backend_google_complete_returns_normalised_response() -> N
 # ---------- Cost estimation ----------
 
 
-def test_cost_estimate_uses_pricing_table() -> None:
+def test_cost_estimate_uses_pricing_table(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A table of its own: the weekly refresh may change the bundled prices
+    table = {"gpt-4o-2024-11-20": {"input": 0.0025, "output": 0.01}}
+    monkeypatch.setattr(pricing, "_TABLE", table)
     backend = DirectBackend("openai", api_key="sk-test")
     cost = backend.cost_estimate("gpt-4o-2024-11-20", input_tokens=1000, output_tokens=500)
     # 1000 * 2.5/1e6 + 500 * 10/1e6 = 0.0025 + 0.005 = 0.0075
@@ -207,8 +212,9 @@ def test_cost_estimate_raises_on_unknown_model() -> None:
         backend.cost_estimate("does-not-exist", input_tokens=1, output_tokens=1)
 
 
-def test_pricing_table_version_is_pinned() -> None:
-    assert pricing_table_version() == "2026-04-09"
+def test_pricing_table_version_is_a_date() -> None:
+    # The weekly refresh moves it, so only its shape is pinned
+    datetime.date.fromisoformat(pricing_table_version())
 
 
 # ---------- Unknown provider ----------

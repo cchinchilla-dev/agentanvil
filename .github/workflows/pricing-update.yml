@@ -1,0 +1,60 @@
+name: Pricing update
+
+# Refreshes backends/pricing/pricing.yaml from LiteLLM's public price list and opens one pull
+# request with the changes; it never pushes to main. The repository must let GitHub Actions create
+# pull requests (Settings → Actions → General). The job runs only the standard-library script, so
+# its write token never meets the project's dependencies; a pull request opened with GITHUB_TOKEN
+# starts no workflow, so close and reopen it to run CI before merging.
+on:
+  schedule:
+    - cron: "17 6 * * 1"  # Mondays, off the hour, when scheduled runs pile up less
+  workflow_dispatch:
+
+concurrency:
+  group: pricing-update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Refresh the pricing table
+    if: github.ref == 'refs/heads/main'  # a manual run elsewhere would base the bot branch on that ref
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # push the update branch
+      pull-requests: write
+    env:
+      BRANCH: chore/pricing-update
+      TABLE: src/agentanvil/backends/pricing/pricing.yaml
+      TITLE: "chore(backends): refresh the pricing table"
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6
+        with:
+          persist-credentials: false  # the push step authenticates through gh instead
+
+      - name: Refresh the table
+        run: python3 scripts/update_pricing.py --changes "$RUNNER_TEMP/changes.md"
+
+      - name: Check for changes
+        id: diff
+        run: git diff --quiet -- "$TABLE" || echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the pull request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          gh auth setup-git
+          git switch -C "$BRANCH"
+          git commit -q -m "$TITLE" -- "$TABLE"
+          git push --force origin "$BRANCH"
+          if [ "$(gh pr view "$BRANCH" --json state -q .state 2>/dev/null)" = "OPEN" ]; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/changes.md"
+          else
+            gh pr create --head "$BRANCH" --base main --title "$TITLE" \
+              --body-file "$RUNNER_TEMP/changes.md" --label backends
+          fi
