@@ -101,11 +101,11 @@ def test_update_converts_per_token_prices_to_per_1k(script) -> None:
         script,
         {
             "gpt-a": _entry("openai", 5.5e-07, 2.2e-06),
-            "claude-a": _entry("anthropic", 0.0, 1.5e-05),
+            "claude-b": _entry("anthropic", 0.0, 1.5e-05),
         },
     )
     assert "gpt-a:\n  input: 0.00055\n  output: 0.00220\n" in new
-    assert "claude-a:\n  input: 0.0\n  output: 0.01500\n" in new
+    assert "claude-b:\n  input: 0.0\n  output: 0.01500\n" in new
     assert '  pricing_table_version: "2026-12-09"\n' in new
     assert "| `gpt-a` | 0.00100 → 0.00055 | 0.00400 → 0.00220 |" in report
 
@@ -155,6 +155,26 @@ def test_update_leaves_an_unchanged_table_untouched(script, tmp_path: Path) -> N
 def test_update_keeps_a_pinned_entry(script) -> None:
     table = TABLE.replace("claude-a:\n", "claude-a:  # pinned: the vendor's page says otherwise\n")
     assert _update(script, {"claude-a": _entry("anthropic", 2e-06, 1e-05)}, table) == (table, "")
+
+
+def test_update_keeps_a_price_the_source_gives_as_zero(script) -> None:
+    new, report = _update(script, {"gpt-a": _entry("openai", 0.0, 8e-06)})
+    assert "gpt-a:\n  input: 0.00100\n  output: 0.00800\n" in new
+    assert "| `gpt-a` | 0.00100 | 0.00400 → 0.00800 |" in report
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["gpt-b:\n  input: 0.0\n  output: 0.0\ngpt-a", "gpt-`b`", "gpt b", "gpt:b", "GPT-B"],
+)
+def test_update_leaves_out_a_name_out_of_shape(script, name: str) -> None:
+    assert _update(script, {name: _entry("openai", 1e-06, 4e-06)}) == (TABLE, "")
+
+
+@pytest.mark.parametrize("price", [float("nan"), float("inf"), -1e-06, True, None, "1e-06"])
+def test_update_leaves_out_a_price_out_of_shape(script, price) -> None:
+    source = {"gpt-a": _entry("openai", price, 8e-06), "gpt-b": _entry("openai", 1e-06, price)}
+    assert _update(script, source) == (TABLE, "")
 
 
 def test_update_adds_text_models_at_the_end_of_their_section(script) -> None:
