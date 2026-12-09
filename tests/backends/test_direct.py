@@ -14,6 +14,7 @@ from typing import Any
 import httpx
 import pytest
 
+from agentanvil.backends import pricing
 from agentanvil.backends.direct import DirectBackend
 from agentanvil.backends.pricing import cost_for, pricing_table_version
 from agentanvil.backends.types import Message
@@ -195,7 +196,10 @@ async def test_direct_backend_google_complete_returns_normalised_response() -> N
 # ---------- Cost estimation ----------
 
 
-def test_cost_estimate_uses_pricing_table() -> None:
+def test_cost_estimate_uses_pricing_table(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A table of its own: the weekly refresh may change the bundled prices
+    table = {"gpt-4o-2024-11-20": {"input": 0.0025, "output": 0.01}}
+    monkeypatch.setattr(pricing, "_TABLE", table)
     backend = DirectBackend("openai", api_key="sk-test")
     cost = backend.cost_estimate("gpt-4o-2024-11-20", input_tokens=1000, output_tokens=500)
     # 1000 * 2.5/1e6 + 500 * 10/1e6 = 0.0025 + 0.005 = 0.0075

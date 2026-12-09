@@ -1,8 +1,8 @@
 name: Pricing update
 
 # Refreshes backends/pricing/pricing.yaml from LiteLLM's public price list and opens one pull
-# request with the changes; it never pushes to main. The repository must let GitHub Actions
-# create pull requests (Settings → Actions → General).
+# request with the changes, closed again when a later run finds none; it never pushes to main.
+# The repository must let GitHub Actions create pull requests (Settings → Actions → General).
 on:
   schedule:
     - cron: "17 6 * * 1"  # Mondays, off the hour, when scheduled runs pile up less
@@ -64,4 +64,15 @@ jobs:
           else
             gh pr create --head "$BRANCH" --base main --title "$TITLE" \
               --body-file "$RUNNER_TEMP/changes.md" --label backends
+          fi
+
+      # A refresh with no change against main leaves an earlier pull request with nothing to propose
+      - name: Close a stale pull request
+        if: steps.diff.outputs.changed != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh pr view "$BRANCH" --json state -q .state 2>/dev/null)" = "OPEN" ]; then
+            gh pr close "$BRANCH" --delete-branch \
+              --comment "The latest refresh finds no price change against main."
           fi
