@@ -6,6 +6,7 @@ response shaped like the vendor would.
 
 from __future__ import annotations
 
+import datetime
 import json
 from decimal import Decimal
 from typing import Any
@@ -207,8 +208,9 @@ def test_cost_estimate_raises_on_unknown_model() -> None:
         backend.cost_estimate("does-not-exist", input_tokens=1, output_tokens=1)
 
 
-def test_pricing_table_version_is_pinned() -> None:
-    assert pricing_table_version() == "2026-04-09"
+def test_pricing_table_version_is_a_date() -> None:
+    # The weekly refresh moves it, so only its shape is pinned
+    datetime.date.fromisoformat(pricing_table_version())
 
 
 # ---------- Unknown provider ----------

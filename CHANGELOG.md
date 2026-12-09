@@ -3,6 +3,13 @@
 ## [Unreleased]
 
 ### Added
+- Weekly pricing refresh (#39): `scripts/update_pricing.py` updates the OpenAI, Anthropic and
+  Gemini entries of `pricing.yaml` from LiteLLM's public price list and adds the text models it
+  lacks; it never removes an entry, and one marked `# pinned` keeps its prices.
+  `pricing-update.yml` runs it every Monday and opens one reviewed pull request; prices are never
+  fetched at run time.
+- Pricing table refreshed (#39): 117 current models, among them GPT-6.2, Claude Opus 5.5,
+  Sonnet 5.5, Haiku 5.5 and Fable 5.2, and Gemini 4 Argon; the earlier snapshots stay.
 - LLM judge (#11): `SingleJudge` judges each `check: llm` policy and the scenario's `llm` or
   `hybrid` task with a typed verdict, submitted as a tool call; `JudgeResult.score` averages them.
 - pass^k over repeated runs (#24): `summarize_repeats` gives each scenario's pass rate, pass^k
@@ -74,6 +81,8 @@
   that stops at the last chunk still leaves a recording (#22).
 
 ### Fixed
+- Pricing prefix match takes the longest entry, so `gpt-5.4-mini-<date>` is no longer priced as
+  `gpt-5.4` (#39).
 - `MockBackend` replays repeated calls in recorded order: a repeated `step_id`
   or request gets the next matching entry instead of always the last one (#22).
 - `RecordingBackend.stream` records a streamed call as one entry with every

@@ -175,3 +175,20 @@ def test_has_price_matches_a_dated_suffix_by_prefix() -> None:
 
     assert pricing.has_price("base-model-2026-01-01", pricing_table=table)
     assert not pricing.has_price(LOCAL, pricing_table=table)
+
+
+def test_prefix_match_prefers_the_longest_key() -> None:
+    table = {
+        "base-model": {"input": 1, "output": 1},
+        "base-model-mini": {"input": 0.1, "output": 0},
+    }
+
+    cost = pricing.cost_for(
+        "openai",
+        "base-model-mini-2026-01-01",
+        input_tokens=1000,
+        output_tokens=0,
+        pricing_table=table,
+    )
+
+    assert cost == Decimal("0.1")
