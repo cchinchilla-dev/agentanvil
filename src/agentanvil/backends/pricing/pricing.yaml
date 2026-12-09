@@ -20,8 +20,8 @@ _meta:
 
 # --- OpenAI ---
 gpt-5.6-sol:
-  input: 0.00400
-  output: 0.02000
+  input: 0.00500
+  output: 0.03000
 gpt-5.6-terra:
   input: 0.00200
   output: 0.01200
@@ -158,8 +158,8 @@ gpt-5.5-cyber-preview:
   input: 0.01250
   output: 0.07500
 gpt-5.6:
-  input: 0.00400
-  output: 0.02000
+  input: 0.00500
+  output: 0.03000
 gpt-5.6-cyber:
   input: 0.01250
   output: 0.07500
@@ -384,8 +384,8 @@ gemini-3.8-flash:
   input: 0.00075
   output: 0.00375
 gemini-4-argon:
-  input: 0.00200
-  output: 0.01000
+  input: 0.00400
+  output: 0.02000
 gemini-omni-1.1-flash:
   input: 0.00150
   output: 0.00900
@@ -396,8 +396,8 @@ gemini-omni-flash-preview:
   input: 0.00150
   output: 0.00900
 gemini-4-carbon:
-  input: 0.00200
-  output: 0.01000
+  input: 0.00400
+  output: 0.02000
 gemini-4-hydrogen:
   input: 0.00150
   output: 0.00750
