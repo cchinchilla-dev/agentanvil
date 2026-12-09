@@ -6,8 +6,8 @@
 - Weekly pricing refresh (#39): `scripts/update_pricing.py` updates the OpenAI, Anthropic and
   Gemini entries of `pricing.yaml` from LiteLLM's public price list and adds the text models it
   lacks; it never removes an entry, and one marked `# pinned` keeps its prices.
-  `pricing-update.yml` runs it every Monday and opens one reviewed pull request, closed again when
-  a later run finds no change; prices are never fetched at run time.
+  `pricing-update.yml` runs it every Monday and opens one reviewed pull request; prices are never
+  fetched at run time.
 - Pricing table refreshed (#39): 117 current models, among them GPT-6.2, Claude Opus 5.5,
   Sonnet 5.5, Haiku 5.5 and Fable 5.2, and Gemini 4 Argon; the earlier snapshots stay.
 - LLM judge (#11): `SingleJudge` judges each `check: llm` policy and the scenario's `llm` or
