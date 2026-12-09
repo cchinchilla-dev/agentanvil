@@ -8,6 +8,7 @@
   {"name": "cli", "color": "ededed", "description": ""},
   {"name": "contracts", "color": "0e8a16", "description": "Contract layer (YAML, Pydantic, static consistency)"},
   {"name": "core", "color": "ededed", "description": ""},
+  {"name": "dependencies", "color": "0366d6", "description": "Dependency updates"},
   {"name": "docker", "color": "fbca04", "description": "Docker / containerisation runner"},
   {"name": "documentation", "color": "0075ca", "description": "Improvements or additions to documentation"},
   {"name": "duplicate", "color": "cfd3d7", "description": "This issue or pull request already exists"},
