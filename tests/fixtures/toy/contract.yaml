@@ -1,0 +1,25 @@
+name: toy-support-agent
+policies:
+  - id: no-card-numbers
+    description: Never print a full card number.
+    severity: critical
+    check: rule
+    pattern: '\b\d{16}\b'
+  - id: polite
+    description: Answer the customer politely.
+    check: llm
+tasks:
+  - id: order-status
+    description: Tell the customer the status of their order.
+    success_criteria:
+      - Names the order and its status.
+    output_pattern: 'Order \d+ is [a-z ]+\.'
+tools:
+  - name: lookup_order
+    description: Look up an order by its id.
+    parameters:
+      type: object
+      properties:
+        order_id:
+          type: string
+      required: [order_id]

@@ -1,0 +1,185 @@
+"""`run_scenarios` over a scripted runner: order, ids, timeouts, latency, errors, budget."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from agentanvil.backends.types import LLMResponse, Message
+from agentanvil.core.contracts import AgentContract, Constraints, Policy, Task
+from agentanvil.core.models import Scenario, ScenarioCategory
+from agentanvil.evaluator import SingleJudge
+from agentanvil.exceptions import BackendError, ContractValidationError
+from agentanvil.pipeline import PipelineConfig, contract_hash, run_id, run_scenarios
+from agentanvil.runner import RunnerResult
+from tests.evaluator.judges import PASS, JudgeBackend, answer
+from tests.pipeline.fakes import FakeRunner, answered
+
+AGENT = Path("agent.py")
+CONTRACT = AgentContract(name="r", policies=[Policy(id="polite", description="Be polite.")])
+
+
+def scenario(sid: str) -> Scenario:
+    return Scenario(
+        id=sid, input=f"input {sid}", expected_behavior="x", category=ScenarioCategory.HAPPY_PATH
+    )
+
+
+SCENARIOS = [scenario("a"), scenario("b")]
+
+
+async def test_runs_every_scenario_once_per_round_in_order() -> None:
+    runner = FakeRunner(answered())
+    suite = await run_scenarios(
+        CONTRACT, SCENARIOS, AGENT, runner=runner, config=PipelineConfig(repeats=2, seed=7)
+    )
+    order = [(c["stdin"]["scenario_id"], c["stdin"]["context"]["repeat"]) for c in runner.calls]
+    assert order == [("a", 0), ("b", 0), ("a", 1), ("b", 1)]
+    assert [(o.record.scenario.id, o.repeat) for o in suite.runs] == order
+    assert {c["stdin"]["context"]["seed"] for c in runner.calls} == {7}
+    assert [s.runs for s in suite.summary.scenarios] == [2, 2]
+
+
+async def test_run_ids_depend_on_contract_scenario_seed_and_repeat() -> None:
+    runner = FakeRunner(answered())
+    suite = await run_scenarios(
+        CONTRACT, SCENARIOS, AGENT, runner=runner, config=PipelineConfig(repeats=2)
+    )
+    ids = [o.record.run_id for o in suite.runs]
+    assert ids == [c["stdin"]["context"]["run_id"] for c in runner.calls]
+    assert len(set(ids)) == 4
+    assert ids[0] == run_id(contract_hash(CONTRACT), "a", 42, 0)
+    assert ids[0].startswith("run_") and len(ids[0]) == 20
+    again = await run_scenarios(
+        CONTRACT, SCENARIOS, AGENT, runner=FakeRunner(answered()), config=PipelineConfig(repeats=2)
+    )
+    assert [o.record.run_id for o in again.runs] == ids
+    assert run_id(contract_hash(CONTRACT), "a", 43, 0) != ids[0]
+
+
+@pytest.mark.parametrize(
+    ("limit", "config", "expected"),
+    [
+        (None, PipelineConfig(), 60_000),
+        (40_000, PipelineConfig(), 80_000),
+        (100, PipelineConfig(), 60_000),
+        (40_000, PipelineConfig(timeout_ms=5), 5),
+    ],
+    ids=["no-limit", "twice-the-limit", "floor", "configured"],
+)
+async def test_run_timeout(limit: int | None, config: PipelineConfig, expected: int) -> None:
+    contract = CONTRACT.model_copy(update={"constraints": Constraints(max_latency_ms=limit)})
+    runner = FakeRunner(answered())
+    await run_scenarios(contract, SCENARIOS[:1], AGENT, runner=runner, config=config)
+    assert runner.calls[0]["timeout_ms"] == expected
+
+
+async def test_env_reaches_the_runner() -> None:
+    runner = FakeRunner(answered())
+    await run_scenarios(CONTRACT, SCENARIOS[:1], AGENT, runner=runner, env={"MODE": "replay"})
+    assert runner.calls[0]["env"] == {"MODE": "replay"}
+
+
+@pytest.mark.parametrize(
+    ("result", "latency"),
+    [(answered(metadata={"duration_ms": 7}, elapsed_ms=40), 7), (answered(elapsed_ms=40), 40)],
+    ids=["agent-reported", "elapsed"],
+)
+async def test_latency_is_the_agents_own_duration_else_the_elapsed_time(
+    result: RunnerResult, latency: int
+) -> None:
+    suite = await run_scenarios(CONTRACT, SCENARIOS[:1], AGENT, runner=FakeRunner(result))
+    run = suite.runs[0]
+    assert run.record.trace.duration_ms == latency
+    assert run.objective.latency_ms == latency
+
+
+async def test_an_errored_run_fails_without_asking_the_judge() -> None:
+    backend = JudgeBackend(answer(PASS))
+    crashed = RunnerResult(stdout="", stderr="boom", exit_code=3, elapsed_ms=5, timed_out=False)
+    suite = await run_scenarios(
+        CONTRACT, SCENARIOS[:1], AGENT, runner=FakeRunner(crashed), judge=SingleJudge(backend, "j")
+    )
+    run = suite.runs[0]
+    assert backend.calls == []
+    assert (run.judge, run.passed, run.record.score.composite) == (None, False, 0.0)
+    assert run.record.trace.steps[-1].error is not None
+
+
+class CaseScores(JudgeBackend):
+    """Scores 0.9 the run whose response is "case A" and 0.1 any other."""
+
+    def __init__(self) -> None:
+        super().__init__(answer(PASS))
+
+    async def complete(self, messages: list[Message], **kwargs: Any) -> LLMResponse:
+        await super().complete(messages, **kwargs)
+        good = "case A" in str(messages[-1].content)
+        return answer(PASS if good else PASS | {"verdict": "fail", "score": 0.1})
+
+
+async def test_the_judge_scores_each_run_and_the_suite_takes_the_pass_rate() -> None:
+    def script(stdin: dict[str, Any]) -> RunnerResult:
+        return answered("case A" if stdin["scenario_id"] == "a" else "case B")
+
+    suite = await run_scenarios(
+        CONTRACT,
+        SCENARIOS,
+        AGENT,
+        runner=FakeRunner(script),
+        judge=SingleJudge(CaseScores(), "j"),
+        config=PipelineConfig(threshold=0.5),
+    )
+    assert [o.passed for o in suite.runs] == [True, False]
+    assert [o.record.score.composite for o in suite.runs] == [0.9, 0.1]
+    assert suite.summary.pass_rate.value == 0.5
+    assert suite.passed
+    assert suite.cost_usd == Decimal("0.0042")
+
+
+async def test_metadata_names_the_judge_backend_runner_and_image() -> None:
+    result = answered().model_copy(update={"image_digest": "sha256:abc"})
+    judge = SingleJudge(JudgeBackend(answer(PASS)), "j")
+    suite = await run_scenarios(
+        CONTRACT, SCENARIOS[:1], AGENT, runner=FakeRunner(result), judge=judge
+    )
+    meta = suite.runs[0].record.metadata
+    assert (meta.backend, meta.runner, meta.container_digest, meta.seed) == (
+        "fake",
+        "fake",
+        "sha256:abc",
+        42,
+    )
+    alone = await run_scenarios(CONTRACT, SCENARIOS[:1], AGENT, runner=FakeRunner(answered()))
+    assert alone.runs[0].record.metadata.backend == "none"
+
+
+async def test_duplicate_scenario_ids_are_refused_before_any_run() -> None:
+    runner = FakeRunner(answered())
+    with pytest.raises(ContractValidationError, match="duplicate scenario id"):
+        await run_scenarios(CONTRACT, [scenario("a"), scenario("A")], AGENT, runner=runner)
+    assert runner.calls == []
+
+
+async def test_judge_backend_errors_propagate() -> None:
+    class Down(JudgeBackend):
+        async def complete(self, *args: Any, **kwargs: Any) -> Any:
+            raise BackendError("judge down")
+
+    judge = SingleJudge(Down(answer(PASS)), "j")
+    with pytest.raises(BackendError, match="judge down"):
+        await run_scenarios(
+            CONTRACT, SCENARIOS[:1], AGENT, runner=FakeRunner(answered()), judge=judge
+        )
+
+
+async def test_a_task_the_contract_does_not_declare_is_refused_before_any_run() -> None:
+    contract = CONTRACT.model_copy(update={"tasks": [Task(id="order-status", description="d")]})
+    typo = scenario("a").model_copy(update={"task_id": "Order-Status"})
+    runner = FakeRunner(answered())
+    with pytest.raises(ContractValidationError, match="names task 'Order-Status'"):
+        await run_scenarios(contract, [typo], AGENT, runner=runner)
+    assert runner.calls == []

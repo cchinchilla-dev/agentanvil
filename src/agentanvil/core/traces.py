@@ -104,13 +104,20 @@ class Step(BaseModel):
 
 
 class Trace(BaseModel):
-    """Ordered sequence of `Step` records produced by one agent run."""
+    """Ordered sequence of `Step` records produced by one agent run.
+
+    ``duration_ms`` is the latency of the whole run when it was measured; without
+    it, the run's duration is the sum of its step durations.
+    """
 
     run_id: str
     steps: list[Step] = Field(default_factory=list)
+    duration_ms: int | None = None
 
     @property
     def total_duration_ms(self) -> int:
+        if self.duration_ms is not None:
+            return self.duration_ms
         return sum(s.duration_ms or 0 for s in self.steps)
 
     @property
