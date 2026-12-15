@@ -130,6 +130,14 @@ async def test_complete_sends_messages_sampling_and_tools() -> None:
     assert "seed" not in request
 
 
+async def test_unset_temperature_reaches_the_gateway_as_none() -> None:
+    provider = _Scripted()
+
+    await _backend(provider).complete(HI, model=PRICED)
+
+    assert provider.requests[0]["temperature"] is None
+
+
 async def test_complete_maps_the_response_and_prices_from_agentloom() -> None:
     result = await _backend(_Scripted()).complete(HI, model=PRICED)
 

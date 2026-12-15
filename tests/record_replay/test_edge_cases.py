@@ -37,6 +37,18 @@ def test_request_key_differs_on_temperature() -> None:
     assert a != b
 
 
+def test_recording_hash_unchanged_for_explicit_temperature() -> None:
+    """An explicit 0.0 keeps the key it had as the default; an unset one hashes apart."""
+    msgs = [Message(role="user", content="hi")]
+    model = "gpt-4o-2024-11-20"
+    explicit = request_key(
+        msgs, model=model, temperature=0.0, max_tokens=None, tools=None, seed=None
+    )
+    unset = request_key(msgs, model=model, temperature=None, max_tokens=None, tools=None, seed=None)
+    assert explicit == "sha256:ac6aadbb54e895a4ede4e7a7bf979701932bc22902cdaec0091b3366708fdb96"
+    assert unset != explicit
+
+
 def test_request_key_differs_on_max_tokens() -> None:
     msgs = [Message(role="user", content="hi")]
     a = request_key(msgs, model="m", temperature=0.0, max_tokens=None, tools=None, seed=None)

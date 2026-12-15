@@ -81,6 +81,10 @@
   that stops at the last chunk still leaves a recording (#22).
 
 ### Fixed
+- `temperature` is optional (`None` by default) in `LLMBackend` and `SingleJudge`, and `DirectBackend`
+  sends it only when set, so current Claude models no longer answer 400. A call that kept the old
+  0.0 default now gets the model's own (pass `temperature=0.0` to keep it), and its recordings no
+  longer match by request key (#44).
 - Pricing prefix match takes the longest entry, so `gpt-5.4-mini-<date>` is no longer priced as
   `gpt-5.4` (#39).
 - `MockBackend` replays repeated calls in recorded order: a repeated `step_id`

@@ -44,10 +44,18 @@ class SingleJudge:
     its whole text; anything else gives a call without a verdict and the reason
     in ``error``. Backend errors propagate. Calls carry no ``step_id``: a replay
     matches them by the request, which holds the rubric and the case.
+
+    ``temperature=None`` leaves the judge model's own default, which every model
+    accepts; pass ``temperature=0.0`` for less variance on models that take it.
     """
 
     def __init__(
-        self, backend: LLMBackend, model: str, *, temperature: float = 0.0, seed: int = 42
+        self,
+        backend: LLMBackend,
+        model: str,
+        *,
+        temperature: float | None = None,
+        seed: int = 42,
     ) -> None:
         self.backend = backend
         self.model = model

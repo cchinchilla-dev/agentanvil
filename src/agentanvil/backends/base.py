@@ -25,7 +25,7 @@ class LLMBackend(abc.ABC):
         messages: list[Message],
         *,
         model: str,
-        temperature: float = 0.0,
+        temperature: float | None = None,
         max_tokens: int | None = None,
         tools: list[ToolDef] | None = None,
         seed: int | None = None,
@@ -33,6 +33,9 @@ class LLMBackend(abc.ABC):
         step_id: str | None = None,
     ) -> LLMResponse:
         """Issue a non-streaming completion.
+
+        ``temperature=None`` sends no temperature, so the model's own default
+        applies; some models accept no other value.
 
         ``step_id`` is an optional caller-provided correlation identifier. It is
         ignored by network backends (`DirectBackend`, `AgentLoomBackend`) and
@@ -46,7 +49,7 @@ class LLMBackend(abc.ABC):
         messages: list[Message],
         *,
         model: str,
-        temperature: float = 0.0,
+        temperature: float | None = None,
         max_tokens: int | None = None,
         tools: list[ToolDef] | None = None,
         seed: int | None = None,

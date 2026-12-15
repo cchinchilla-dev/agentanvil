@@ -36,7 +36,7 @@ class OpenAIClient(ProviderClientBase):
         messages: list[Message],
         *,
         model: str,
-        temperature: float,
+        temperature: float | None,
         max_tokens: int | None,
         tools: list[ToolDef] | None,
         seed: int | None,
@@ -62,7 +62,7 @@ class OpenAIClient(ProviderClientBase):
         messages: list[Message],
         *,
         model: str,
-        temperature: float,
+        temperature: float | None,
         max_tokens: int | None,
         tools: list[ToolDef] | None,
         seed: int | None,
@@ -128,7 +128,7 @@ class OpenAIClient(ProviderClientBase):
         messages: list[Message],
         *,
         model: str,
-        temperature: float,
+        temperature: float | None,
         max_tokens: int | None,
         tools: list[ToolDef] | None,
         seed: int | None,
@@ -137,9 +137,10 @@ class OpenAIClient(ProviderClientBase):
         payload: dict[str, Any] = {
             "model": model,
             "messages": [_message_to_openai(m) for m in messages],
-            "temperature": temperature,
             "stream": stream,
         }
+        if temperature is not None:
+            payload["temperature"] = temperature
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
         if tools:

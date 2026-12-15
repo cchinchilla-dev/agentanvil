@@ -100,7 +100,8 @@ Fields included in the key:
 
 - `messages` — every conversational turn.
 - `model` — the exact model id.
-- `temperature` — different temperatures, different responses.
+- `temperature` — different temperatures, different responses. `null` when the caller leaves it to the
+  model's default, so its key never matches that of a call recorded with an explicit `0.0`.
 - `max_tokens` — caps response length, affecting outcome.
 - `tools` — different tool sets, different responses.
 - `seed` — even with `temperature=0`, providers often need an explicit seed for full determinism.
