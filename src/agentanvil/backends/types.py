@@ -66,11 +66,15 @@ class Message(BaseModel):
 
 
 class Usage(BaseModel):
-    """Token-level cost accounting for a single completion."""
+    """Token-level cost accounting for a single completion.
+
+    ``output_tokens`` leaves out ``reasoning_tokens``: the two add up to
+    everything the model generated, and each token is billed once.
+    """
 
     input_tokens: int
     output_tokens: int
-    reasoning_tokens: int = 0  # o1, o3, Claude extended thinking
+    reasoning_tokens: int = 0
     cached_tokens: int = 0
 
 

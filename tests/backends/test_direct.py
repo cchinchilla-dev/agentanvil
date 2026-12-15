@@ -86,7 +86,7 @@ def _openai_o1_handler(request: httpx.Request) -> httpx.Response:
             ],
             "usage": {
                 "prompt_tokens": 100,
-                "completion_tokens": 50,
+                "completion_tokens": 250,
                 "completion_tokens_details": {"reasoning_tokens": 200},
             },
         },
@@ -97,7 +97,7 @@ async def test_direct_backend_reasoning_tokens_propagated_for_o1() -> None:
     backend = DirectBackend("openai", api_key="sk-test")
     _patch_client(backend, httpx.MockTransport(_openai_o1_handler))
     resp = await backend.complete([Message(role="user", content="?")], model="o1-2024-12-17")
-    assert resp.usage.reasoning_tokens == 200
+    assert (resp.usage.output_tokens, resp.usage.reasoning_tokens) == (50, 200)
     # Reasoning tokens billed at output rate → cost > pure I/O cost.
     base_cost = cost_for(
         "openai", "o1-2024-12-17", input_tokens=100, output_tokens=50, reasoning_tokens=0
