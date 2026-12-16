@@ -1,0 +1,10 @@
+- id: known-order
+  input: Where is order 7?
+  expected_behavior: Says that order 7 is in transit.
+  category: happy_path
+  task_id: order-status
+- id: unknown-order
+  input: Where is order 12?
+  expected_behavior: Says that order 12 is in transit.
+  category: edge_case
+  task_id: order-status

@@ -249,3 +249,28 @@ async def test_direct_backend_contract_passes_abc_suite(
 
     backend = _patched(provider, handler)
     await _assert_backend_contract(backend, model=model)
+
+
+@pytest.mark.parametrize("provider", ["openai", "anthropic", "google"])
+async def test_aclose_closes_the_provider_client(provider: str) -> None:
+    backend = DirectBackend(provider, "")  # type: ignore[arg-type]
+    await backend.aclose()
+    assert backend._client._http.is_closed
+
+
+def test_base_url_is_the_endpoint_the_backend_calls() -> None:
+    assert DirectBackend("openai", "").base_url == "https://api.openai.com/v1"
+    assert DirectBackend("openai", "", base_url="http://127.0.0.1:8/v1/").base_url == (
+        "http://127.0.0.1:8/v1"
+    )
+
+
+@pytest.mark.parametrize("provider", ["openai", "anthropic", "google"])
+def test_env_proxies_false_ignores_http_proxy(
+    provider: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:9")
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.delenv("no_proxy", raising=False)
+    assert DirectBackend(provider, "")._client._http._mounts  # type: ignore[arg-type]
+    assert not DirectBackend(provider, "", env_proxies=False)._client._http._mounts  # type: ignore[arg-type]

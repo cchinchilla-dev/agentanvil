@@ -130,6 +130,12 @@ included. Agents should read configuration from environment variables
 rather than from arguments — `SubprocessRunner` does not pass CLI arguments
 beyond the agent path itself.
 
+When the pipeline records or replays the agent's LLM calls
+([transport proxy](transport-proxy.md#driven-by-the-pipeline)), the agent also
+gets `OPENAI_BASE_URL` and `OPENAI_API_BASE`, the base URL of its proxy
+session, and 127.0.0.1 is added to `NO_PROXY` and `no_proxy`. An agent whose
+LLM client reads either base URL needs no other change.
+
 ## Future extensions
 
 - **Multi-agent inter-agent messaging** (0.3.0): the `inputs.peers` array will

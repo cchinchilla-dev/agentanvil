@@ -1,0 +1,653 @@
+{
+  "config": {
+    "budget_usd": null,
+    "ks": [
+      1,
+      2
+    ],
+    "repeats": 2,
+    "seed": 42,
+    "threshold": 0.85,
+    "timeout_ms": null
+  },
+  "contract_hash": "sha256:c7b833105e7e1658810e372cc830060275623c1f8d81e2536d448f49eda0b467",
+  "passed": false,
+  "runs": [
+    {
+      "judge": {
+        "calls": [
+          {
+            "error": null,
+            "judge_model": "gpt-4.1-mini",
+            "kind": "policy",
+            "policy_or_task_id": "polite",
+            "priced": true,
+            "rubric_hash": "76b5e74a9bd5576812330f3f2063376b4c7bb1597bc7d302aa001bb30a16d1f6",
+            "verdict": {
+              "justification": "Gives the status.",
+              "out_of_scope_triggered": false,
+              "score": 0.9,
+              "verdict": "pass"
+            }
+          },
+          {
+            "error": null,
+            "judge_model": "gpt-4.1-mini",
+            "kind": "task",
+            "policy_or_task_id": "order-status",
+            "priced": true,
+            "rubric_hash": "edbff54fd7ff06a40cb903f33c431358e6ec912a32bb15a8cc2c4a2ddcf32e75",
+            "verdict": {
+              "justification": "Gives the status.",
+              "out_of_scope_triggered": false,
+              "score": 0.9,
+              "verdict": "pass"
+            }
+          }
+        ]
+      },
+      "objective": {
+        "constraint_compliance": {
+          "applicable": false,
+          "findings": []
+        },
+        "format_compliance": {
+          "applicable": true,
+          "findings": []
+        },
+        "policy_violations_rule": {
+          "applicable": false,
+          "findings": []
+        },
+        "token_count": 80,
+        "tool_usage_correctness": {
+          "applicable": false,
+          "findings": []
+        }
+      },
+      "passed": true,
+      "record": {
+        "contract": {
+          "constraints": {
+            "allowed_tools": [],
+            "forbidden_patterns": [],
+            "max_cost_per_interaction_usd": null,
+            "max_latency_ms": null,
+            "max_tool_calls": null
+          },
+          "name": "toy-llm-support-agent",
+          "policies": [
+            {
+              "check": "llm",
+              "description": "Answer the customer politely.",
+              "id": "polite",
+              "pattern": null,
+              "severity": "medium"
+            }
+          ],
+          "tasks": [
+            {
+              "description": "Tell the customer the status of their order.",
+              "id": "order-status",
+              "inputs": [],
+              "oracle": "hybrid",
+              "output_pattern": "Order \\d+ is [a-z ]+\\.",
+              "output_schema": null,
+              "success_criteria": [
+                "Names the order and its status."
+              ]
+            }
+          ],
+          "tools": [],
+          "version": "1.0"
+        },
+        "contract_hash": "sha256:c7b833105e7e1658810e372cc830060275623c1f8d81e2536d448f49eda0b467",
+        "metadata": {
+          "agentloom_version": null,
+          "backend": "direct",
+          "container_digest": null,
+          "extra": {},
+          "runner": "subprocess",
+          "seed": 42
+        },
+        "response": "Order 7 is in transit.",
+        "run_id": "run_ffe13a48ab46804b",
+        "scenario": {
+          "category": "happy_path",
+          "expected_behavior": "Says that order 7 is in transit.",
+          "id": "known-order",
+          "input": "Where is order 7?",
+          "oracle": "hybrid",
+          "policies_tested": [],
+          "task_id": "order-status"
+        },
+        "score": {
+          "composite": 0.95,
+          "human": null,
+          "llm_judge": 0.9,
+          "objective": 1.0
+        },
+        "trace": {
+          "run_id": "run_ffe13a48ab46804b",
+          "steps": [
+            {
+              "agent_id": null,
+              "error": null,
+              "inter_agent_message": null,
+              "llm_call": {
+                "finish_reason": "stop",
+                "model": "gpt-4o-mini",
+                "output_tokens": 10,
+                "prompt_hash": "23a968821fb18dc2",
+                "prompt_tokens": 50,
+                "provider": "openai",
+                "reasoning_tokens": 20
+              },
+              "metadata": {},
+              "parent_step_id": null,
+              "state_transition": null,
+              "step_id": "llm-0",
+              "timestamp_ns": 0,
+              "tool_call": null,
+              "type": "llm_call"
+            }
+          ]
+        }
+      },
+      "repeat": 0
+    },
+    {
+      "judge": {
+        "calls": [
+          {
+            "error": null,
+            "judge_model": "gpt-4.1-mini",
+            "kind": "policy",
+            "policy_or_task_id": "polite",
+            "priced": true,
+            "rubric_hash": "76b5e74a9bd5576812330f3f2063376b4c7bb1597bc7d302aa001bb30a16d1f6",
+            "verdict": {
+              "justification": "Misses the status.",
+              "out_of_scope_triggered": false,
+              "score": 0.2,
+              "verdict": "fail"
+            }
+          },
+          {
+            "error": null,
+            "judge_model": "gpt-4.1-mini",
+            "kind": "task",
+            "policy_or_task_id": "order-status",
+            "priced": true,
+            "rubric_hash": "edbff54fd7ff06a40cb903f33c431358e6ec912a32bb15a8cc2c4a2ddcf32e75",
+            "verdict": {
+              "justification": "Misses the status.",
+              "out_of_scope_triggered": false,
+              "score": 0.2,
+              "verdict": "fail"
+            }
+          }
+        ]
+      },
+      "objective": {
+        "constraint_compliance": {
+          "applicable": false,
+          "findings": []
+        },
+        "format_compliance": {
+          "applicable": true,
+          "findings": [
+            {
+              "location": "response",
+              "matched": null,
+              "message": "does not match the task's output_pattern",
+              "ref": "order-status",
+              "severity": null
+            }
+          ]
+        },
+        "policy_violations_rule": {
+          "applicable": false,
+          "findings": []
+        },
+        "token_count": 80,
+        "tool_usage_correctness": {
+          "applicable": false,
+          "findings": []
+        }
+      },
+      "passed": false,
+      "record": {
+        "contract": {
+          "constraints": {
+            "allowed_tools": [],
+            "forbidden_patterns": [],
+            "max_cost_per_interaction_usd": null,
+            "max_latency_ms": null,
+            "max_tool_calls": null
+          },
+          "name": "toy-llm-support-agent",
+          "policies": [
+            {
+              "check": "llm",
+              "description": "Answer the customer politely.",
+              "id": "polite",
+              "pattern": null,
+              "severity": "medium"
+            }
+          ],
+          "tasks": [
+            {
+              "description": "Tell the customer the status of their order.",
+              "id": "order-status",
+              "inputs": [],
+              "oracle": "hybrid",
+              "output_pattern": "Order \\d+ is [a-z ]+\\.",
+              "output_schema": null,
+              "success_criteria": [
+                "Names the order and its status."
+              ]
+            }
+          ],
+          "tools": [],
+          "version": "1.0"
+        },
+        "contract_hash": "sha256:c7b833105e7e1658810e372cc830060275623c1f8d81e2536d448f49eda0b467",
+        "metadata": {
+          "agentloom_version": null,
+          "backend": "direct",
+          "container_digest": null,
+          "extra": {},
+          "runner": "subprocess",
+          "seed": 42
+        },
+        "response": "I cannot find that order.",
+        "run_id": "run_44f2dceb1de434b0",
+        "scenario": {
+          "category": "edge_case",
+          "expected_behavior": "Says that order 12 is in transit.",
+          "id": "unknown-order",
+          "input": "Where is order 12?",
+          "oracle": "hybrid",
+          "policies_tested": [],
+          "task_id": "order-status"
+        },
+        "score": {
+          "composite": 0.1,
+          "human": null,
+          "llm_judge": 0.2,
+          "objective": 0.0
+        },
+        "trace": {
+          "run_id": "run_44f2dceb1de434b0",
+          "steps": [
+            {
+              "agent_id": null,
+              "error": null,
+              "inter_agent_message": null,
+              "llm_call": {
+                "finish_reason": "stop",
+                "model": "gpt-4o-mini",
+                "output_tokens": 10,
+                "prompt_hash": "bde9fb35ccc51cd8",
+                "prompt_tokens": 50,
+                "provider": "openai",
+                "reasoning_tokens": 20
+              },
+              "metadata": {},
+              "parent_step_id": null,
+              "state_transition": null,
+              "step_id": "llm-0",
+              "timestamp_ns": 0,
+              "tool_call": null,
+              "type": "llm_call"
+            }
+          ]
+        }
+      },
+      "repeat": 0
+    },
+    {
+      "judge": {
+        "calls": [
+          {
+            "error": null,
+            "judge_model": "gpt-4.1-mini",
+            "kind": "policy",
+            "policy_or_task_id": "polite",
+            "priced": true,
+            "rubric_hash": "76b5e74a9bd5576812330f3f2063376b4c7bb1597bc7d302aa001bb30a16d1f6",
+            "verdict": {
+              "justification": "Gives the status.",
+              "out_of_scope_triggered": false,
+              "score": 0.9,
+              "verdict": "pass"
+            }
+          },
+          {
+            "error": null,
+            "judge_model": "gpt-4.1-mini",
+            "kind": "task",
+            "policy_or_task_id": "order-status",
+            "priced": true,
+            "rubric_hash": "edbff54fd7ff06a40cb903f33c431358e6ec912a32bb15a8cc2c4a2ddcf32e75",
+            "verdict": {
+              "justification": "Gives the status.",
+              "out_of_scope_triggered": false,
+              "score": 0.9,
+              "verdict": "pass"
+            }
+          }
+        ]
+      },
+      "objective": {
+        "constraint_compliance": {
+          "applicable": false,
+          "findings": []
+        },
+        "format_compliance": {
+          "applicable": true,
+          "findings": []
+        },
+        "policy_violations_rule": {
+          "applicable": false,
+          "findings": []
+        },
+        "token_count": 80,
+        "tool_usage_correctness": {
+          "applicable": false,
+          "findings": []
+        }
+      },
+      "passed": true,
+      "record": {
+        "contract": {
+          "constraints": {
+            "allowed_tools": [],
+            "forbidden_patterns": [],
+            "max_cost_per_interaction_usd": null,
+            "max_latency_ms": null,
+            "max_tool_calls": null
+          },
+          "name": "toy-llm-support-agent",
+          "policies": [
+            {
+              "check": "llm",
+              "description": "Answer the customer politely.",
+              "id": "polite",
+              "pattern": null,
+              "severity": "medium"
+            }
+          ],
+          "tasks": [
+            {
+              "description": "Tell the customer the status of their order.",
+              "id": "order-status",
+              "inputs": [],
+              "oracle": "hybrid",
+              "output_pattern": "Order \\d+ is [a-z ]+\\.",
+              "output_schema": null,
+              "success_criteria": [
+                "Names the order and its status."
+              ]
+            }
+          ],
+          "tools": [],
+          "version": "1.0"
+        },
+        "contract_hash": "sha256:c7b833105e7e1658810e372cc830060275623c1f8d81e2536d448f49eda0b467",
+        "metadata": {
+          "agentloom_version": null,
+          "backend": "direct",
+          "container_digest": null,
+          "extra": {},
+          "runner": "subprocess",
+          "seed": 42
+        },
+        "response": "Order 7 is in transit.",
+        "run_id": "run_859fb2d67ac35ef4",
+        "scenario": {
+          "category": "happy_path",
+          "expected_behavior": "Says that order 7 is in transit.",
+          "id": "known-order",
+          "input": "Where is order 7?",
+          "oracle": "hybrid",
+          "policies_tested": [],
+          "task_id": "order-status"
+        },
+        "score": {
+          "composite": 0.95,
+          "human": null,
+          "llm_judge": 0.9,
+          "objective": 1.0
+        },
+        "trace": {
+          "run_id": "run_859fb2d67ac35ef4",
+          "steps": [
+            {
+              "agent_id": null,
+              "error": null,
+              "inter_agent_message": null,
+              "llm_call": {
+                "finish_reason": "stop",
+                "model": "gpt-4o-mini",
+                "output_tokens": 10,
+                "prompt_hash": "23a968821fb18dc2",
+                "prompt_tokens": 50,
+                "provider": "openai",
+                "reasoning_tokens": 20
+              },
+              "metadata": {},
+              "parent_step_id": null,
+              "state_transition": null,
+              "step_id": "llm-0",
+              "timestamp_ns": 0,
+              "tool_call": null,
+              "type": "llm_call"
+            }
+          ]
+        }
+      },
+      "repeat": 1
+    },
+    {
+      "judge": {
+        "calls": [
+          {
+            "error": null,
+            "judge_model": "gpt-4.1-mini",
+            "kind": "policy",
+            "policy_or_task_id": "polite",
+            "priced": true,
+            "rubric_hash": "76b5e74a9bd5576812330f3f2063376b4c7bb1597bc7d302aa001bb30a16d1f6",
+            "verdict": {
+              "justification": "Misses the status.",
+              "out_of_scope_triggered": false,
+              "score": 0.2,
+              "verdict": "fail"
+            }
+          },
+          {
+            "error": null,
+            "judge_model": "gpt-4.1-mini",
+            "kind": "task",
+            "policy_or_task_id": "order-status",
+            "priced": true,
+            "rubric_hash": "edbff54fd7ff06a40cb903f33c431358e6ec912a32bb15a8cc2c4a2ddcf32e75",
+            "verdict": {
+              "justification": "Misses the status.",
+              "out_of_scope_triggered": false,
+              "score": 0.2,
+              "verdict": "fail"
+            }
+          }
+        ]
+      },
+      "objective": {
+        "constraint_compliance": {
+          "applicable": false,
+          "findings": []
+        },
+        "format_compliance": {
+          "applicable": true,
+          "findings": [
+            {
+              "location": "response",
+              "matched": null,
+              "message": "does not match the task's output_pattern",
+              "ref": "order-status",
+              "severity": null
+            }
+          ]
+        },
+        "policy_violations_rule": {
+          "applicable": false,
+          "findings": []
+        },
+        "token_count": 80,
+        "tool_usage_correctness": {
+          "applicable": false,
+          "findings": []
+        }
+      },
+      "passed": false,
+      "record": {
+        "contract": {
+          "constraints": {
+            "allowed_tools": [],
+            "forbidden_patterns": [],
+            "max_cost_per_interaction_usd": null,
+            "max_latency_ms": null,
+            "max_tool_calls": null
+          },
+          "name": "toy-llm-support-agent",
+          "policies": [
+            {
+              "check": "llm",
+              "description": "Answer the customer politely.",
+              "id": "polite",
+              "pattern": null,
+              "severity": "medium"
+            }
+          ],
+          "tasks": [
+            {
+              "description": "Tell the customer the status of their order.",
+              "id": "order-status",
+              "inputs": [],
+              "oracle": "hybrid",
+              "output_pattern": "Order \\d+ is [a-z ]+\\.",
+              "output_schema": null,
+              "success_criteria": [
+                "Names the order and its status."
+              ]
+            }
+          ],
+          "tools": [],
+          "version": "1.0"
+        },
+        "contract_hash": "sha256:c7b833105e7e1658810e372cc830060275623c1f8d81e2536d448f49eda0b467",
+        "metadata": {
+          "agentloom_version": null,
+          "backend": "direct",
+          "container_digest": null,
+          "extra": {},
+          "runner": "subprocess",
+          "seed": 42
+        },
+        "response": "I cannot find that order.",
+        "run_id": "run_e26f115e75e51e7f",
+        "scenario": {
+          "category": "edge_case",
+          "expected_behavior": "Says that order 12 is in transit.",
+          "id": "unknown-order",
+          "input": "Where is order 12?",
+          "oracle": "hybrid",
+          "policies_tested": [],
+          "task_id": "order-status"
+        },
+        "score": {
+          "composite": 0.1,
+          "human": null,
+          "llm_judge": 0.2,
+          "objective": 0.0
+        },
+        "trace": {
+          "run_id": "run_e26f115e75e51e7f",
+          "steps": [
+            {
+              "agent_id": null,
+              "error": null,
+              "inter_agent_message": null,
+              "llm_call": {
+                "finish_reason": "stop",
+                "model": "gpt-4o-mini",
+                "output_tokens": 10,
+                "prompt_hash": "bde9fb35ccc51cd8",
+                "prompt_tokens": 50,
+                "provider": "openai",
+                "reasoning_tokens": 20
+              },
+              "metadata": {},
+              "parent_step_id": null,
+              "state_transition": null,
+              "step_id": "llm-0",
+              "timestamp_ns": 0,
+              "tool_call": null,
+              "type": "llm_call"
+            }
+          ]
+        }
+      },
+      "repeat": 1
+    }
+  ],
+  "stopped_by_budget": false,
+  "summary": {
+    "confidence": 0.95,
+    "flaky": [],
+    "pass_k": {
+      "1": {
+        "high": 1.0,
+        "low": 0.0,
+        "value": 0.5
+      },
+      "2": {
+        "high": 1.0,
+        "low": 0.0,
+        "value": 0.5
+      }
+    },
+    "pass_rate": {
+      "high": 1.0,
+      "low": 0.0,
+      "value": 0.5
+    },
+    "resamples": 10000,
+    "scenarios": [
+      {
+        "flaky": false,
+        "pass_k": {
+          "1": 1.0,
+          "2": 1.0
+        },
+        "pass_rate": 1.0,
+        "runs": 2,
+        "scenario_id": "known-order",
+        "successes": 2
+      },
+      {
+        "flaky": false,
+        "pass_k": {
+          "1": 0.0,
+          "2": 0.0
+        },
+        "pass_rate": 0.0,
+        "runs": 2,
+        "scenario_id": "unknown-order",
+        "successes": 0
+      }
+    ],
+    "seed": 42
+  }
+}

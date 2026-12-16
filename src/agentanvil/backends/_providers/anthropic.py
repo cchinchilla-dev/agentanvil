@@ -22,8 +22,11 @@ class AnthropicClient(ProviderClientBase):
 
     provider = "anthropic"
 
-    def __init__(self, *, api_key: str, base_url: str | None = None) -> None:
+    def __init__(
+        self, *, api_key: str, base_url: str | None = None, env_proxies: bool = True
+    ) -> None:
         super().__init__(
+            env_proxies=env_proxies,
             api_key=api_key,
             base_url=base_url or _DEFAULT_BASE_URL,
             default_base_url=_DEFAULT_BASE_URL,

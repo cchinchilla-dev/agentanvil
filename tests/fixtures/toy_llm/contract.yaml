@@ -1,0 +1,11 @@
+name: toy-llm-support-agent
+policies:
+  - id: polite
+    description: Answer the customer politely.
+    check: llm
+tasks:
+  - id: order-status
+    description: Tell the customer the status of their order.
+    success_criteria:
+      - Names the order and its status.
+    output_pattern: 'Order \d+ is [a-z ]+\.'

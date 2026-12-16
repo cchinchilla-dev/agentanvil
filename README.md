@@ -115,6 +115,7 @@ AgentAnvil
 │                    DockerRunner (#7); K8sRunner later                                 planned
 ├── Record/Replay  — deterministic replay envelope for LLM responses                    available
 │                    transport proxy: any runtime, at the HTTP boundary                 unreleased
+│                    suites recorded and replayed offline through the proxy             unreleased
 ├── Analyzer       — static analysis of agent code (AST, no LLM required)               planned (#5)
 ├── Generator      — test scenarios from contract + agent profile                       planned (#6)
 ├── Evaluator      — objective oracle: run measures + contract checks, no LLM           unreleased

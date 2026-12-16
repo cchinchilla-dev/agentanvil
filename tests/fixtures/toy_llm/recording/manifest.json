@@ -1,0 +1,130 @@
+{
+  "version": "1",
+  "contract_hash": "sha256:c7b833105e7e1658810e372cc830060275623c1f8d81e2536d448f49eda0b467",
+  "config": {
+    "repeats": 2,
+    "seed": 42,
+    "threshold": 0.85,
+    "timeout_ms": null,
+    "budget_usd": null,
+    "ks": [
+      1,
+      2
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "known-order",
+      "input": "Where is order 7?",
+      "expected_behavior": "Says that order 7 is in transit.",
+      "category": "happy_path",
+      "policies_tested": [],
+      "oracle": "hybrid",
+      "task_id": "order-status"
+    },
+    {
+      "id": "unknown-order",
+      "input": "Where is order 12?",
+      "expected_behavior": "Says that order 12 is in transit.",
+      "category": "edge_case",
+      "policies_tested": [],
+      "oracle": "hybrid",
+      "task_id": "order-status"
+    }
+  ],
+  "judge_model": "gpt-4.1-mini",
+  "runs": {
+    "known-order-r0": {
+      "duration_ms": 129,
+      "errored": false,
+      "agent": [
+        {
+          "cost_usd": "0.000026",
+          "priced": true,
+          "latency_ms": 1
+        }
+      ],
+      "judge": [
+        {
+          "cost_usd": "0.000224",
+          "priced": true,
+          "latency_ms": 3
+        },
+        {
+          "cost_usd": "0.000224",
+          "priced": true,
+          "latency_ms": 1
+        }
+      ]
+    },
+    "unknown-order-r0": {
+      "duration_ms": 118,
+      "errored": false,
+      "agent": [
+        {
+          "cost_usd": "0.000026",
+          "priced": true,
+          "latency_ms": 0
+        }
+      ],
+      "judge": [
+        {
+          "cost_usd": "0.000224",
+          "priced": true,
+          "latency_ms": 2
+        },
+        {
+          "cost_usd": "0.000224",
+          "priced": true,
+          "latency_ms": 1
+        }
+      ]
+    },
+    "known-order-r1": {
+      "duration_ms": 118,
+      "errored": false,
+      "agent": [
+        {
+          "cost_usd": "0.000026",
+          "priced": true,
+          "latency_ms": 0
+        }
+      ],
+      "judge": [
+        {
+          "cost_usd": "0.000224",
+          "priced": true,
+          "latency_ms": 2
+        },
+        {
+          "cost_usd": "0.000224",
+          "priced": true,
+          "latency_ms": 1
+        }
+      ]
+    },
+    "unknown-order-r1": {
+      "duration_ms": 116,
+      "errored": false,
+      "agent": [
+        {
+          "cost_usd": "0.000026",
+          "priced": true,
+          "latency_ms": 0
+        }
+      ],
+      "judge": [
+        {
+          "cost_usd": "0.000224",
+          "priced": true,
+          "latency_ms": 2
+        },
+        {
+          "cost_usd": "0.000224",
+          "priced": true,
+          "latency_ms": 1
+        }
+      ]
+    }
+  }
+}

@@ -95,7 +95,7 @@ dev = [
 requires-dist = [
     { name = "agentanvil", extras = ["agentloom", "docker", "viz", "stats", "replication", "security", "cicd"], marker = "extra == 'all'" },
     { name = "agentloom", extras = ["observability"], marker = "extra == 'agentloom'", specifier = ">=0.5.0" },
-    { name = "anyio", specifier = ">=4.0" },
+    { name = "anyio", specifier = ">=4.1" },
     { name = "cyclonedx-python-lib", marker = "extra == 'replication'", specifier = ">=7.0" },
     { name = "detect-secrets", marker = "extra == 'security'", specifier = ">=1.5" },
     { name = "docker", marker = "extra == 'docker'", specifier = ">=7.0" },

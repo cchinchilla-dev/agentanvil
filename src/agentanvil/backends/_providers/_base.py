@@ -46,6 +46,7 @@ class ProviderClientBase(abc.ABC):
         auth_headers: Mapping[str, str] | None = None,
         extra_headers: Mapping[str, str] | None = None,
         timeout_s: float = _DEFAULT_TIMEOUT_S,
+        env_proxies: bool = True,
     ) -> None:
         self._api_key = api_key
         self._base_url = (base_url or default_base_url).rstrip("/")
@@ -60,7 +61,13 @@ class ProviderClientBase(abc.ABC):
             base_url=self._base_url,
             headers=headers,
             timeout=httpx.Timeout(timeout_s),
+            # An explicit transport ignores HTTP(S)_PROXY and keeps SSL_CERT_FILE.
+            transport=None if env_proxies else httpx.AsyncHTTPTransport(),
         )
+
+    @property
+    def base_url(self) -> str:
+        return self._base_url
 
     async def aclose(self) -> None:
         await self._http.aclose()

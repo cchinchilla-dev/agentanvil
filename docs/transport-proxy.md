@@ -253,6 +253,64 @@ fields to the session's normaliser:
 Content that legitimately changes between calls, such as live web-search
 citations, stays too: it is a real difference in the answer.
 
+## Driven by the pipeline
+
+`run_scenarios(..., boundary=ProxyBoundary(...))` runs the proxy inside the
+pipeline's process, on 127.0.0.1 in a background thread, and opens two sessions
+per run, named from the scenario and the repeat
+(never from the run id): `<scenario>-r<repeat>-agent` while the agent runs, and
+`<scenario>-r<repeat>-judge` while the judge evaluates it. A scenario id outside
+`[A-Za-z0-9_-]` or longer than 50 characters becomes `s` and 16 hex characters
+of its SHA-256.
+
+```python
+async with ProxyBoundary("recordings/toy", mode="record") as boundary:
+    suite = await run_scenarios(contract, scenarios, agent, runner=runner, judge=judge,
+                                boundary=boundary)
+```
+
+- The agent gets `OPENAI_BASE_URL` and `OPENAI_API_BASE` pointing at its
+  session, on top of the environment it would get anyway, and 127.0.0.1 is
+  added to `NO_PROXY` and `no_proxy` (left as `*` when that is set) so that an
+  `HTTP_PROXY` does not catch those calls. Its own `OPENAI_API_KEY` goes
+  upstream as the `Authorization` header.
+- Each agent call becomes an `llm_call` step of the trace, before the tool
+  calls, with its tokens from the response's `usage` (reasoning billed once)
+  and its cost from the pricing table; an unpriced model costs 0.
+- The judge goes through the proxy too, as OpenAI requests from a
+  `DirectBackend` that ignores env proxies. A record sends them to
+  `judge_upstream`, the OpenAI-compatible base URL of the judge's provider, or
+  else to the base URL of the judge's `DirectBackend("openai")`. Any other judge
+  without `judge_upstream`, and an upstream that is not an `http(s)` URL, are
+  refused before the first run. The key sent is the one passed to
+  `ProxyBoundary` as `api_key`, not the one inside the judge's backend.
+
+**record** writes the session logs to `sessions/` and `manifest.json` to an
+empty directory. The manifest holds the contract hash, the pipeline config, the
+scenarios and the judge model, and for each run its latency and the cost and
+latency of each agent and judge call.
+
+**replay** needs no network: every call is served from the recording, and its
+logs go to another directory. Costs and latencies come from the manifest, so a
+replay reports what the record measured, even after a price change. A replay
+with another contract, config, scenario set or judge model raises
+`RecordingError`. A call that differs from the recording, one it does not have,
+or one it has and the run never makes raises `ReplayDivergenceError` and stops
+the suite, even when the agent swallowed the proxy's 409. So does a run that
+errored when recorded and finishes in replay, or the reverse: a recorded
+timeout or upstream error is not reproduced, since every call is answered at
+once from the recording, and the error message names the upstream errors the
+recording met.
+
+A record waits for each upstream answer no longer than the suite's timeout,
+unless it was given its own `client`. A run killed or cancelled during a call
+returns at once, and its session closes when that call ends.
+
+A suite that fails or is cancelled midway still stops the proxy and closes its
+sessions. A record that wrote no log leaves no directory behind. One that did
+leaves its session logs without `manifest.json`: replaying it raises
+`RecordingError`, and recording again needs an empty directory.
+
 ## Log format
 
 JSON Lines, UTF-8, keys sorted, one record per line, flushed per line: a crash
