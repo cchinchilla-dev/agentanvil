@@ -14,7 +14,7 @@
 
 # Schema metadata (keys prefixed with _ are not model entries).
 _meta:
-  pricing_table_version: "2026-12-09"
+  pricing_table_version: "2026-12-21"
   unit: per_1k_tokens
   currency: USD
 
@@ -230,6 +230,18 @@ o1-mini-2024-09-12:
 o3-mini-2025-01-31:
   input: 0.00110
   output: 0.00440
+gpt-6-luna-healthcare:
+  input: 0.00010
+  output: 0.00050
+gpt-6.1-terra-healthcare:
+  input: 0.00100
+  output: 0.00500
+gpt-6.3-astra:
+  input: 0.00800
+  output: 0.04000
+gpt-6.3-astra-healthcare:
+  input: 0.00800
+  output: 0.04000
 
 # --- Anthropic ---
 # A dated id with no entry of its own (``claude-opus-4-6-<date>``) prices as its undated key.
@@ -420,3 +432,9 @@ gemini-1.5-pro-002:
 gemini-1.5-flash-002:
   input: 0.000075
   output: 0.00030
+gemini-4-helium-eap:
+  input: 0.00150
+  output: 0.00750
+gemini-helium:
+  input: 0.00150
+  output: 0.00750
