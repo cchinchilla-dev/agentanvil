@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- Runner protocol in code (#13): `build_input` writes a scenario as the agent's stdin and
+  `parse_output` reads its stdout into a response, trace steps and its reported duration, or an
+  error step; the protocol pins `inputs.input` and adds `context.repeat`, `context.task_id` and the
+  optional `tool_calls[].duration_ms` and `success`.
 - Weekly pricing refresh (#39): `scripts/update_pricing.py` updates the OpenAI, Anthropic and
   Gemini entries of `pricing.yaml` from LiteLLM's public price list and adds the text models it
   lacks; it never removes an entry, and one marked `# pinned` keeps its prices.

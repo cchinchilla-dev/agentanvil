@@ -16,25 +16,37 @@ A single JSON object, terminated by EOF:
 
 ```json
 {
-  "scenario_id": "s_001",
-  "inputs": {
-    "...": "scenario-specific payload"
-  },
   "context": {
     "agentanvil_version": "0.1.1",
+    "repeat": 0,
     "run_id": "run_01JA...",
-    "seed": 42
-  }
+    "seed": 42,
+    "task_id": "lookup"
+  },
+  "inputs": {
+    "input": "Where is my order?"
+  },
+  "scenario_id": "s_001"
 }
 ```
+
+Keys are sorted, so the same scenario, run and seed give the same bytes.
+`agentanvil.runner.build_input` writes this object.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `scenario_id` | string | yes | Scenario identifier from the contract. |
-| `inputs` | object | yes | Free-form scenario payload. |
+| `inputs` | object | yes | Scenario payload. |
+| `inputs.input` | string | yes | The scenario's input text. |
 | `context.run_id` | string | yes | Unique run identifier (ULID-like). |
-| `context.seed` | integer | no | Use to seed any RNG inside the agent. |
+| `context.seed` | integer \| null | yes | Use to seed any RNG inside the agent. |
+| `context.repeat` | integer | yes | Which repetition of the scenario this run is, from 0. |
+| `context.task_id` | string \| null | yes | The contract task the scenario exercises, if any. |
 | `context.agentanvil_version` | string | yes | For compatibility checks. |
+
+Read `context` for bookkeeping only: an agent that copies `run_id` or
+`agentanvil_version` into a prompt changes its LLM requests from one release to
+the next, and a recorded run no longer replays.
 
 ### Output — written to `stdout`
 
@@ -44,7 +56,7 @@ A single JSON object, written before exit:
 {
   "response": "Plain text or structured response from the agent.",
   "tool_calls": [
-    {"name": "search", "arguments": {"q": "..."}, "result": "..."}
+    {"name": "search", "arguments": {"q": "..."}, "result": "...", "duration_ms": 40, "success": true}
   ],
   "metadata": {
     "duration_ms": 123,
@@ -55,9 +67,37 @@ A single JSON object, written before exit:
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `response` | string \| object | yes | Final answer. |
-| `tool_calls` | array | no | Optional — list of tool invocations. |
+| `response` | string \| object | yes | Final answer. An object is kept as JSON text with sorted keys. |
+| `tool_calls` | array | no | Tool invocations, in the order they happened. |
+| `tool_calls[].name` | string | yes | Tool name. |
+| `tool_calls[].arguments` | object | no | Kept and checked against the tool's schema when it is an object. |
+| `tool_calls[].result` | any | no | Hashed, not stored. |
+| `tool_calls[].duration_ms` | integer (64-bit) | no | How long the call took. |
+| `tool_calls[].success` | boolean | no | `false` if the call failed; `true` when absent. |
 | `metadata` | object | no | Free-form telemetry. |
+| `metadata.duration_ms` | integer (64-bit) | no | The run's latency, as the agent measured it. |
+
+`stdout` carries this object and nothing else: print diagnostics to `stderr`.
+A duration that is not a non-negative 64-bit integer is ignored, and `null` in
+an optional field reads as if it were absent, except in `tool_calls[].result`,
+where it is what the tool returned.
+
+### How AgentAnvil reads the result
+
+`agentanvil.runner.parse_output` decodes a run into its response, one trace
+step per tool call (`step_id` `tool-0`, `tool-1`, …) and its duration. It never
+raises on a bad run; it records an error step instead:
+
+| What happened | Error step |
+|---|---|
+| Timeout | `step_id="error"`, kind `timeout`, no response |
+| Non-zero exit | `step_id="error"`, kind `exit`, no response; `stdout` is not read |
+| `stdout` is not one strict JSON object (`NaN`, `Infinity` and out-of-range numbers are not JSON), nests deeper than 64 levels or holds a lone surrogate; `response` is missing or neither a string nor an object; `tool_calls` is neither an array nor `null`; or `metadata` is neither an object nor `null` | `step_id="error"`, kind `protocol`, no response |
+| A tool call that is not an object, has no non-empty string `name` or has a non-boolean `success` | kind `protocol`, with that call's `step_id`; the rest of the output is kept |
+
+Each run-level error step keeps the last 4000 characters of the `stderr` the
+runner captured as its `traceback`, with any lone surrogate escaped. `AgentOutput.error` returns the first error
+step of the run, whichever kind it is.
 
 ### Diagnostics — written to `stderr`
 
