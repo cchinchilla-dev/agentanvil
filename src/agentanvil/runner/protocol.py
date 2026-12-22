@@ -160,7 +160,7 @@ def _tool_step(index: int, call: object) -> Step:
         tool_call=ToolCallStep(
             tool_name=call["name"],
             args_hash=_short_hash(arguments),
-            success=call.get("success", True),
+            success=call.get("success") is not False,
             result_hash=_short_hash(call["result"]) if "result" in call else None,
             arguments=arguments if isinstance(arguments, dict) else None,
         ),
@@ -173,7 +173,7 @@ def _malformed(call: object) -> str | None:
         return "not an object"
     if not isinstance(call.get("name"), str) or not call["name"]:
         return "name is missing or not a non-empty string"
-    if not isinstance(call.get("success", True), bool):
+    if not isinstance(call.get("success"), bool | None):
         return "success is not a boolean"
     return None
 

@@ -79,7 +79,8 @@ A single JSON object, written before exit:
 
 `stdout` carries this object and nothing else: print diagnostics to `stderr`.
 A duration that is not a non-negative 64-bit integer is ignored, and `null` in
-an optional field reads as if it were absent.
+an optional field reads as if it were absent, except in `tool_calls[].result`,
+where it is what the tool returned.
 
 ### How AgentAnvil reads the result
 

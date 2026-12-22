@@ -118,6 +118,20 @@ def test_missing_success_defaults_to_true() -> None:
     assert out.steps[0].tool_call.success is True
 
 
+def test_null_in_a_tool_call_reads_as_absent_except_in_its_result() -> None:
+    fields = ("arguments", "duration_ms", "success")
+    calls = [{"name": "ping"}, {"name": "ping", **dict.fromkeys(fields)}]
+    out = parse_output(_result({"response": "ok", "tool_calls": calls}))
+    absent, null = out.steps
+    assert (null.tool_call, null.duration_ms) == (absent.tool_call, absent.duration_ms)
+
+    out = parse_output(
+        _result({"response": "ok", "tool_calls": [{"name": "ping", "result": None}]})
+    )
+    assert out.steps[0].tool_call is not None
+    assert out.steps[0].tool_call.result_hash == _hash(None)
+
+
 @pytest.mark.parametrize(
     ("metadata", "expected"),
     [
