@@ -5,8 +5,10 @@ from __future__ import annotations
 import copy
 import json
 
+from agentanvil.core.contracts import AgentContract, Constraints
 from agentanvil.pipeline import golden_text, normalise_report
 from agentanvil.record_replay.normalize import JSONObject
+from tests.evaluator.runs import evaluate, llm_step, tool_step
 
 REPORT: JSONObject = {
     "cost_usd": "0.004",
@@ -54,6 +56,24 @@ def test_a_metadata_suffix_needs_its_parent_key() -> None:
         "platform": "x",
         "env": {"platform": "y"},
     }
+
+
+def test_latency_and_cost_findings_lose_the_value_they_quote() -> None:
+    limits = Constraints(max_latency_ms=100, max_cost_per_interaction_usd=0.01, max_tool_calls=0)
+    contract = AgentContract(name="r", constraints=limits)
+
+    def report(ms: int, cost: str) -> JSONObject:
+        steps = (llm_step("llm-0", duration_ms=ms, cost=cost), tool_step("tool-0", "lookup", {}))
+        return evaluate(contract, *steps).model_dump(mode="json")
+
+    out = normalise_report(report(301, "0.02"))
+    assert out == normalise_report(report(302, "0.03"))
+    findings = out["constraint_compliance"]["findings"]  # type: ignore[index, call-overload]
+    assert [(f["ref"], f.get("message")) for f in findings] == [  # type: ignore[index, union-attr]
+        ("max_latency_ms", None),
+        ("max_cost_per_interaction_usd", None),
+        ("max_tool_calls", "1 tool calls over 0"),
+    ]
 
 
 def test_normalising_leaves_the_report_as_it_was() -> None:

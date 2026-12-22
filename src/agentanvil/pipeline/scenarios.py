@@ -18,14 +18,17 @@ _SCENARIO_LIST = TypeAdapter(list[Scenario])
 def load_scenarios(path: str | Path) -> list[Scenario]:
     """Read a YAML file that holds a list of scenarios.
 
-    Raises `ContractValidationError` when the file is not valid YAML, it is not
-    a list of valid scenarios, a scenario has a field `Scenario` does not
-    define, or `check_scenarios` refuses the list.
+    Raises `ContractValidationError` when the file is not valid YAML or contains
+    itself through an alias, it is not a list of valid scenarios, a scenario has
+    a field `Scenario` does not define, or `check_scenarios` refuses the list.
     """
     try:
         data = _joined(yaml.safe_load(Path(path).read_bytes()))
     except yaml.YAMLError as exc:
         raise ContractValidationError(f"Invalid YAML in {path}: {exc}") from exc
+    except RecursionError as exc:
+        message = f"Invalid YAML in {path}: it contains itself or is nested too deeply"
+        raise ContractValidationError(message) from exc
     if not isinstance(data, list):
         raise ContractValidationError(f"{path} must hold a list of scenarios")
     for n, item in enumerate(data):

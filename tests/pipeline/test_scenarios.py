@@ -45,6 +45,7 @@ def test_load_scenarios_reads_a_yaml_list() -> None:
             '- id: "\\ud800"\n  input: hi\n  expected_behavior: x\n  category: edge_case\n',
             "not valid Unicode",
         ),
+        ("&loop [*loop]\n", "it contains itself"),
     ],
     ids=[
         "yaml",
@@ -56,6 +57,7 @@ def test_load_scenarios_reads_a_yaml_list() -> None:
         "unknown-field",
         "not-a-mapping",
         "lone-surrogate",
+        "cycle",
     ],
 )
 def test_load_scenarios_rejects_what_is_not_a_scenario_list(

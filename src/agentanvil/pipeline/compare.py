@@ -36,6 +36,10 @@ def _parts(path: str) -> tuple[str, ...]:
     )
 
 
+# Constraint findings whose message quotes the measured latency or cost.
+_FINDING = ("constraint_compliance", "findings", "[]")
+_MEASURED = ("max_latency_ms", "max_cost_per_interaction_usd")
+
 _SUFFIXES = tuple(_parts(suffix) for suffix in sorted(VOLATILE_SUFFIXES))
 
 
@@ -45,7 +49,8 @@ def normalise_report(report: JSONObject) -> JSONObject:
     A path joins keys with ``.`` and marks each list element with ``[]``. The
     suffix matches under any prefix: ``runs[].record.metadata.platform`` ends in
     ``metadata.platform`` and goes, while ``constraints.max_latency_ms`` stays,
-    since its last key is not ``latency_ms``.
+    since its last key is not ``latency_ms``. A latency or cost finding also
+    loses its message, which quotes the measured value; its ``ref`` stays.
     """
     return _object(report, ())
 
@@ -57,8 +62,11 @@ def golden_text(report: JSONObject) -> str:
 
 def _object(node: JSONObject, path: tuple[str, ...]) -> JSONObject:
     out: JSONObject = {}
+    measured = path[-len(_FINDING) :] == _FINDING and node.get("ref") in _MEASURED
     for key, value in node.items():
         here = (*path, key)
+        if measured and key == "message":
+            continue
         if not any(here[-len(suffix) :] == suffix for suffix in _SUFFIXES):
             out[key] = _value(value, here)
     return out

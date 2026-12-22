@@ -124,8 +124,9 @@ flagged `timed_out=True` with `exit_code=-1`.
 
 ## Environment
 
-AgentAnvil passes a curated environment to the agent (the caller controls the
-exact contents). Agents should read configuration from environment variables
+The caller controls the agent's environment: `env` replaces it whole, and
+without `env` a `SubprocessRunner` agent inherits AgentAnvil's own, API keys
+included. Agents should read configuration from environment variables
 rather than from arguments — `SubprocessRunner` does not pass CLI arguments
 beyond the agent path itself.
 
