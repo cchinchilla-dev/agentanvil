@@ -42,7 +42,7 @@ async def test_single_judge_honours_seed_and_temperature() -> None:
     await SingleJudge(backend, "m").evaluate_policy(NO_KEYS, record(CONTRACT))
     first, default = backend.calls
     assert (first["model"], first["temperature"], first["seed"]) == ("m", 0.3, 7)
-    assert (default["temperature"], default["seed"]) == (0.0, 42)
+    assert (default["temperature"], default["seed"]) == (None, 42)
     assert [tool.name for tool in first["tools"]] == ["submit_verdict"]
     assert first["step_id"] is None
 

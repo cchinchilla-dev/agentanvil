@@ -62,7 +62,7 @@ class AgentLoomBackend(LLMBackend):
         messages: list[Message],
         *,
         model: str,
-        temperature: float = 0.0,
+        temperature: float | None = None,
         max_tokens: int | None = None,
         tools: list[ToolDef] | None = None,
         seed: int | None = None,  # noqa: ARG002 — not forwarded; see the class docstring
@@ -81,7 +81,7 @@ class AgentLoomBackend(LLMBackend):
         messages: list[Message],
         *,
         model: str,
-        temperature: float = 0.0,
+        temperature: float | None = None,
         max_tokens: int | None = None,
         tools: list[ToolDef] | None = None,
         seed: int | None = None,  # noqa: ARG002 — not forwarded; see the class docstring
@@ -138,7 +138,7 @@ class AgentLoomBackend(LLMBackend):
         self,
         messages: list[Message],
         model: str,
-        temperature: float,
+        temperature: float | None,
         max_tokens: int | None,
         tools: list[ToolDef] | None,
     ) -> ProviderResponse:

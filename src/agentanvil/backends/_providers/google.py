@@ -34,7 +34,7 @@ class GoogleClient(ProviderClientBase):
         messages: list[Message],
         *,
         model: str,
-        temperature: float,
+        temperature: float | None,
         max_tokens: int | None,
         tools: list[ToolDef] | None,
         seed: int | None,
@@ -60,7 +60,7 @@ class GoogleClient(ProviderClientBase):
         messages: list[Message],
         *,
         model: str,
-        temperature: float,
+        temperature: float | None,
         max_tokens: int | None,
         tools: list[ToolDef] | None,
         seed: int | None,
@@ -126,7 +126,7 @@ class GoogleClient(ProviderClientBase):
         self,
         messages: list[Message],
         *,
-        temperature: float,
+        temperature: float | None,
         max_tokens: int | None,
         tools: list[ToolDef] | None,
     ) -> dict[str, Any]:
@@ -137,12 +137,14 @@ class GoogleClient(ProviderClientBase):
                 system_text.append(m.content)
                 continue
             contents.append(_message_to_google(m))
-        payload: dict[str, Any] = {
-            "contents": contents,
-            "generationConfig": {"temperature": temperature},
-        }
+        payload: dict[str, Any] = {"contents": contents}
+        generation_config: dict[str, Any] = {}
+        if temperature is not None:
+            generation_config["temperature"] = temperature
         if max_tokens is not None:
-            payload["generationConfig"]["maxOutputTokens"] = max_tokens
+            generation_config["maxOutputTokens"] = max_tokens
+        if generation_config:
+            payload["generationConfig"] = generation_config
         if system_text:
             payload["systemInstruction"] = {"parts": [{"text": "\n\n".join(system_text)}]}
         if tools:

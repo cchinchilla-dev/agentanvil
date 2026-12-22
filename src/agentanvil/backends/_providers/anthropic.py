@@ -39,7 +39,7 @@ class AnthropicClient(ProviderClientBase):
         messages: list[Message],
         *,
         model: str,
-        temperature: float,
+        temperature: float | None,
         max_tokens: int | None,
         tools: list[ToolDef] | None,
         seed: int | None,
@@ -64,7 +64,7 @@ class AnthropicClient(ProviderClientBase):
         messages: list[Message],
         *,
         model: str,
-        temperature: float,
+        temperature: float | None,
         max_tokens: int | None,
         tools: list[ToolDef] | None,
         seed: int | None,
@@ -137,7 +137,7 @@ class AnthropicClient(ProviderClientBase):
         messages: list[Message],
         *,
         model: str,
-        temperature: float,
+        temperature: float | None,
         max_tokens: int | None,
         tools: list[ToolDef] | None,
         stream: bool,
@@ -147,10 +147,11 @@ class AnthropicClient(ProviderClientBase):
         payload: dict[str, Any] = {
             "model": model,
             "messages": [_message_to_anthropic(m) for m in non_system],
-            "temperature": temperature,
             "max_tokens": max_tokens or 1024,
             "stream": stream,
         }
+        if temperature is not None:
+            payload["temperature"] = temperature
         if system_segments:
             payload["system"] = "\n\n".join(
                 segment for segment in system_segments if isinstance(segment, str)

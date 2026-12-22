@@ -46,7 +46,7 @@ class JudgeBackend(FakeBackend):
         messages: list[Message],
         *,
         model: str,
-        temperature: float = 0.0,
+        temperature: float | None = None,
         max_tokens: int | None = None,
         tools: list[ToolDef] | None = None,
         seed: int | None = None,

@@ -3,7 +3,7 @@
   "contract_hash": "sha256:c0ffee0000000000000000000000000000000000000000000000000000000000",
   "entries": [
     {
-      "key": "sha256:ac6aadbb54e895a4ede4e7a7bf979701932bc22902cdaec0091b3366708fdb96",
+      "key": "sha256:8db5d61b2f55460f7fb4b8b3a9722bf6777162c581e05d1973819c422903c521",
       "request": {
         "max_tokens": null,
         "messages": [
@@ -18,7 +18,7 @@
         ],
         "model": "gpt-4o-2024-11-20",
         "seed": null,
-        "temperature": 0.0,
+        "temperature": null,
         "tools": []
       },
       "response": {
