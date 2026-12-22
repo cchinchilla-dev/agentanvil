@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Evaluation pipeline (#13): `run_scenarios` takes each scenario and repeat through a runner, the
+  objective checks and the judge to a verdict, with pass^k over the suite; the run timeout now
+  defaults to max(2 × `max_latency_ms`, 60 s), and `Trace.duration_ms` holds the run's own latency.
 - Runner protocol in code (#13): `build_input` writes a scenario as the agent's stdin and
   `parse_output` reads its stdout into a response, trace steps and its reported duration, or an
   error step; the protocol pins `inputs.input` and adds `context.repeat`, `context.task_id` and the

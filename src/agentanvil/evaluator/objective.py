@@ -16,10 +16,11 @@ from agentanvil.evaluator.results import ObjectiveResult
 def evaluate_objective(record: RunRecord, contract: AgentContract) -> ObjectiveResult:
     """Layer 1 of one run against ``contract``.
 
-    Latency is the sum of the step durations, cost the sum of the LLM calls'
-    costs, and tokens the prompt, output and reasoning tokens of every LLM call.
-    Raises `ContractValidationError` when a JSON Schema or a pattern in the
-    contract is invalid.
+    Latency is the trace's duration (the run's own when it was measured, else the
+    sum of the step durations), cost the sum of the LLM calls' costs, and tokens
+    the prompt, output and reasoning tokens of every LLM call. Raises
+    `ContractValidationError` when a JSON Schema or a pattern in the contract is
+    invalid.
     """
     trace = record.trace
     calls = [step.llm_call for step in trace.steps if step.llm_call is not None]

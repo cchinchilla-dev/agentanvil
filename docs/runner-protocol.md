@@ -19,7 +19,7 @@ A single JSON object, terminated by EOF:
   "context": {
     "agentanvil_version": "0.1.1",
     "repeat": 0,
-    "run_id": "run_01JA...",
+    "run_id": "run_5dfef1cb7b28eaa7",
     "seed": 42,
     "task_id": "lookup"
   },
@@ -38,7 +38,7 @@ Keys are sorted, so the same scenario, run and seed give the same bytes.
 | `scenario_id` | string | yes | Scenario identifier from the contract. |
 | `inputs` | object | yes | Scenario payload. |
 | `inputs.input` | string | yes | The scenario's input text. |
-| `context.run_id` | string | yes | Unique run identifier (ULID-like). |
+| `context.run_id` | string | yes | `run_` and 16 hex characters, the same for the same contract, scenario, seed and repeat. |
 | `context.seed` | integer \| null | yes | Use to seed any RNG inside the agent. |
 | `context.repeat` | integer | yes | Which repetition of the scenario this run is, from 0. |
 | `context.task_id` | string \| null | yes | The contract task the scenario exercises, if any. |
@@ -75,7 +75,7 @@ A single JSON object, written before exit:
 | `tool_calls[].duration_ms` | integer (64-bit) | no | How long the call took. |
 | `tool_calls[].success` | boolean | no | `false` if the call failed; `true` when absent. |
 | `metadata` | object | no | Free-form telemetry. |
-| `metadata.duration_ms` | integer (64-bit) | no | The run's latency, as the agent measured it. |
+| `metadata.duration_ms` | integer (64-bit) | no | The run's latency, as the agent measured it. Without it, the latency is the runner's wall-clock time for the whole process, start-up included. |
 
 `stdout` carries this object and nothing else: print diagnostics to `stderr`.
 A duration that is not a non-negative 64-bit integer is ignored, and `null` in
@@ -115,14 +115,18 @@ it.
 
 ## Timeouts
 
-The runner enforces `timeout_ms` (driven by `contract.constraints.max_latency_ms`).
+The runner enforces `timeout_ms`. The pipeline (`run_scenarios`) sets it to twice
+`contract.constraints.max_latency_ms`, and never less than 60 s, so a slow run
+still finishes and its latency shows up as a constraint finding instead of a
+kill; `PipelineConfig.timeout_ms` overrides it.
 On timeout the process tree is terminated (best effort) and the result is
 flagged `timed_out=True` with `exit_code=-1`.
 
 ## Environment
 
-AgentAnvil passes a curated environment to the agent (the caller controls the
-exact contents). Agents should read configuration from environment variables
+The caller controls the agent's environment: `env` replaces it whole, and
+without `env` a `SubprocessRunner` agent inherits AgentAnvil's own, API keys
+included. Agents should read configuration from environment variables
 rather than from arguments — `SubprocessRunner` does not pass CLI arguments
 beyond the agent path itself.
 

@@ -94,6 +94,13 @@ def test_trace_total_duration_sums_step_durations() -> None:
     assert trace.total_duration_ms == 300
 
 
+def test_total_duration_prefers_the_run_duration() -> None:
+    steps = [_llm_step("s1", cost="0.001", duration_ms=100)]
+    assert Trace(run_id="r1", steps=steps, duration_ms=850).total_duration_ms == 850
+    assert Trace(run_id="r1", steps=steps, duration_ms=0).total_duration_ms == 0
+    assert Trace(run_id="r1", steps=steps).total_duration_ms == 100
+
+
 def test_trace_total_cost_sums_llm_call_costs() -> None:
     trace = Trace(
         run_id="r1",

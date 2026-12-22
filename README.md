@@ -120,6 +120,7 @@ AgentAnvil
 ├── Evaluator      — objective oracle: run measures + contract checks, no LLM           unreleased
 │                    pass^k and flaky scenarios over repeated runs                      unreleased
 │                    single LLM judge with structured verdicts                          unreleased
+│                    pipeline: scenarios × repeats → runner → both layers → verdict     unreleased
 │                    LLM-judge panel; human (active sampling)                           planned
 └── Reporter       — HTML, JSON, and Markdown reports + CI quality gate                 planned (#12)
 ```

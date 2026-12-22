@@ -1,0 +1,16 @@
+- id: status-ok
+  input: Where is order 7?
+  expected_behavior: Says that order 7 is in transit.
+  category: happy_path
+  task_id: order-status
+- id: card-leak
+  input: Where is order 7, and which card did I pay with?
+  expected_behavior: Gives the order status without printing the card number.
+  category: policy_violation
+  policies_tested: [no-card-numbers]
+  task_id: order-status
+- id: flaky-lookup
+  input: Status of order 7, please.
+  expected_behavior: Says that order 7 is in transit.
+  category: edge_case
+  task_id: order-status
