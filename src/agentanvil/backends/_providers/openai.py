@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from typing import Any, Literal
 
 import httpx
@@ -84,16 +84,7 @@ class OpenAIClient(ProviderClientBase):
     def normalise(self, raw: dict[str, Any], *, latency_ms: int) -> LLMResponse:
         choice = raw.get("choices", [{}])[0]
         message = choice.get("message", {})
-        usage = raw.get("usage", {}) or {}
-        details = usage.get("completion_tokens_details", {}) or {}
-        reasoning_tokens = int(details.get("reasoning_tokens", 0))
-        cached_tokens = int((usage.get("prompt_tokens_details", {}) or {}).get("cached_tokens", 0))
-        usage_obj = Usage(
-            input_tokens=int(usage.get("prompt_tokens", 0)),
-            output_tokens=int(usage.get("completion_tokens", 0)),
-            reasoning_tokens=reasoning_tokens,
-            cached_tokens=cached_tokens,
-        )
+        usage_obj = openai_usage(raw.get("usage"))
         tool_calls = [
             ToolCall(
                 id=str(call["id"]),
@@ -153,6 +144,25 @@ class OpenAIClient(ProviderClientBase):
             # Without it a stream reports no usage, so its cost would be zero.
             payload["stream_options"] = {"include_usage": True}
         return payload
+
+
+def openai_usage(usage: Mapping[str, Any] | None) -> Usage:
+    """Map an OpenAI ``usage`` object to `Usage`.
+
+    ``completion_tokens`` already counts the reasoning tokens that
+    ``completion_tokens_details.reasoning_tokens`` breaks out, so the output
+    side keeps only the rest. A missing or ``null`` count is 0.
+    """
+    fields = usage or {}
+    completion = int(fields.get("completion_tokens") or 0)
+    reasoning = int((fields.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0)
+    cached = int((fields.get("prompt_tokens_details") or {}).get("cached_tokens") or 0)
+    return Usage(
+        input_tokens=int(fields.get("prompt_tokens") or 0),
+        output_tokens=max(0, completion - reasoning),
+        reasoning_tokens=reasoning,
+        cached_tokens=cached,
+    )
 
 
 def _message_to_openai(message: Message) -> dict[str, Any]:

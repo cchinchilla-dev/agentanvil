@@ -69,4 +69,7 @@ class LLMBackend(abc.ABC):
         output_tokens: int,
         reasoning_tokens: int = 0,
     ) -> Decimal:
-        """Pre-call estimate. Used by the contract static analyzer's budget check."""
+        """Pre-call estimate. Used by the contract static analyzer's budget check.
+
+        ``output_tokens`` excludes ``reasoning_tokens``, as in `Usage`.
+        """

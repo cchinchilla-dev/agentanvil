@@ -92,6 +92,9 @@ def cost_for(
 ) -> Decimal:
     """Compute USD cost for a completion using pinned per-1K-token prices.
 
+    ``output_tokens`` excludes ``reasoning_tokens``, as in `Usage`, so each
+    generated token is billed once.
+
     When the model entry omits ``reasoning``, reasoning tokens are billed at
     the model's ``output`` rate. Pass ``reasoning_tokens=0`` for
     non-reasoning callers to avoid this.

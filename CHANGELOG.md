@@ -85,6 +85,9 @@
   sends it only when set, so current Claude models no longer answer 400. A call that kept the old
   0.0 default now gets the model's own (pass `temperature=0.0` to keep it), and its recordings no
   longer match by request key (#44).
+- `DirectBackend` bills OpenAI reasoning tokens once: `Usage.output_tokens` now leaves them out, as
+  for Google, so `cost_usd` no longer counts them twice, and a `null` token count reads as 0 instead of
+  raising. Older recordings keep their usage and cost (#74).
 - Pricing prefix match takes the longest entry, so `gpt-5.4-mini-<date>` is no longer priced as
   `gpt-5.4` (#39).
 - `MockBackend` replays repeated calls in recorded order: a repeated `step_id`
