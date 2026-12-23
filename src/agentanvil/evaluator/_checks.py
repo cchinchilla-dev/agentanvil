@@ -1,9 +1,10 @@
 """The four Layer 1 checks. Each is pure: it reads the run record and the contract, nothing else.
 
 Patterns are regular expressions searched in the response and in each tool
-call's arguments (as sorted JSON). A `$ref` in a JSON Schema resolves only
-inside that schema, never over the network. An invalid JSON Schema, `$ref` or
-pattern in the contract raises `ContractValidationError`.
+call's arguments: first in each of their strings, keys included, then in the
+whole as sorted JSON, for a pattern such as `"amount": \\d+`. A `$ref` in a JSON
+Schema resolves only inside that schema, never over the network. An invalid JSON
+Schema, `$ref` or pattern in the contract raises `ContractValidationError`.
 """
 
 from __future__ import annotations
@@ -94,18 +95,16 @@ def policy_violations_rule(record: RunRecord, contract: AgentContract) -> CheckR
     findings: list[Finding] = []
     for policy in policies:
         regex = _compile(policy.pattern or "", f"policy {policy.id!r}")
-        for location, text in _texts(record):
-            match = regex.search(text)
-            if match is not None:
-                findings.append(
-                    Finding(
-                        ref=policy.id,
-                        location=location,
-                        message=policy.description,
-                        severity=policy.severity,
-                        matched=_cut(match.group()),
-                    )
+        for location, matched in _matches(regex, record):
+            findings.append(
+                Finding(
+                    ref=policy.id,
+                    location=location,
+                    message=policy.description,
+                    severity=policy.severity,
+                    matched=matched,
                 )
+            )
     return CheckResult(applicable=bool(policies), findings=findings)
 
 
@@ -143,27 +142,39 @@ def constraint_compliance(record: RunRecord, contract: AgentContract) -> CheckRe
                 )
     for number, pattern in enumerate(limits.forbidden_patterns, start=1):
         regex = _compile(pattern, "forbidden_patterns")
-        for location, text in _texts(record):
-            match = regex.search(text)
-            if match is not None:
-                findings.append(
-                    Finding(
-                        ref="forbidden_patterns",
-                        location=location,
-                        message=f"matches forbidden pattern {number}",
-                        matched=_cut(match.group()),
-                    )
+        for location, matched in _matches(regex, record):
+            findings.append(
+                Finding(
+                    ref="forbidden_patterns",
+                    location=location,
+                    message=f"matches forbidden pattern {number}",
+                    matched=matched,
                 )
+            )
     return CheckResult(applicable=True, findings=findings)
 
 
-def _texts(record: RunRecord) -> Iterator[tuple[str, str]]:
-    """The response and each captured tool-call argument set, with where each comes from."""
+def _matches(regex: re.Pattern[str], record: RunRecord) -> Iterator[tuple[str, str]]:
+    """Where ``regex`` matches, with the first text it matches there: once per place."""
+    for location, texts in _texts(record):
+        match = next(filter(None, map(regex.search, texts)), None)
+        if match is not None:
+            yield location, _cut(match.group())
+
+
+def _texts(record: RunRecord) -> Iterator[tuple[str, list[str]]]:
+    """The response and each captured tool-call argument set, with where each comes from.
+
+    JSON writes a quote or a line break as an escape, which a pattern would miss, so
+    the strings of the arguments come before their JSON.
+    """
     if record.response is not None:
-        yield "response", record.response
+        yield "response", [record.response]
     for step in record.trace.steps:
         if step.tool_call is not None and step.tool_call.arguments is not None:
-            yield step.step_id, json.dumps(step.tool_call.arguments, sort_keys=True)
+            arguments = step.tool_call.arguments
+            text = json.dumps(arguments, sort_keys=True, ensure_ascii=False)
+            yield step.step_id, [*sorted(_strings(arguments)), text]
 
 
 def _validator(schema: dict[str, Any], owner: str) -> Validator:
@@ -188,7 +199,7 @@ def _schema_error(instance: Any, validator: Validator, owner: str) -> str | None
         raise ContractValidationError(f"Unresolvable $ref in {owner}: {exc}") from exc
     if error is None:
         return None
-    named = set(_keys(validator.schema))
+    named = set(_strings(validator.schema))
     path = [p if isinstance(p, int) or p in named else "*" for p in error.absolute_path]
     where = ValidationError("", path=path).json_path
     if error.validator == "required":
@@ -200,14 +211,15 @@ def _schema_error(instance: Any, validator: Validator, owner: str) -> str | None
     return f'{where}: breaks "{error.validator}": {_cut(rule)}'
 
 
-def _keys(document: Any) -> Iterator[str]:
-    """Every key in a JSON document, however deep it nests."""
+def _strings(document: Any) -> Iterator[str]:
+    """Every string in a JSON document, keys included, however deep it nests."""
     pending = [document]
     while pending:
         node = pending.pop()
-        if isinstance(node, dict):
-            yield from node
-            pending += node.values()
+        if isinstance(node, str):
+            yield node
+        elif isinstance(node, dict):
+            pending += [*node, *node.values()]
         elif isinstance(node, list):
             pending += node
 
