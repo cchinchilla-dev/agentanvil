@@ -78,6 +78,26 @@ async def test_record_needs_an_empty_directory(tmp_path: Path) -> None:
             pass
 
 
+async def test_a_recording_holds_one_suite(tmp_path: Path) -> None:
+    upstream = Upstream()
+    async with ProxyBoundary(tmp_path / "rec", mode="record", client=upstream.transport()) as b:
+        await run_toy_llm(b)
+        manifest, calls = RecordingManifest.read(tmp_path / "rec"), len(upstream.requests)
+        with pytest.raises(RecordingError, match="holds one suite"):
+            await run_toy_llm(b)
+    assert len(upstream.requests) == calls
+    assert RecordingManifest.read(tmp_path / "rec") == manifest
+
+
+async def test_directories_may_be_strings(tmp_path: Path) -> None:
+    rec, logs = str(tmp_path / "rec"), str(tmp_path / "logs")
+    async with ProxyBoundary(rec, mode="record", client=Upstream().transport()) as b:
+        await run_toy_llm(b)
+    async with ProxyBoundary(rec, mode="replay", log_dir=logs, client=offline()) as b:
+        await run_toy_llm(b)
+    assert len(list(Path(logs).iterdir())) == 8
+
+
 async def test_replay_never_writes_into_the_recording(tmp_path: Path) -> None:
     await record(tmp_path / "rec")
     inside = tmp_path / "rec" / "sessions"

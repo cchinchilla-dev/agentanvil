@@ -286,9 +286,10 @@ async with ProxyBoundary("recordings/toy", mode="record") as boundary:
   `ProxyBoundary` as `api_key`, not the one inside the judge's backend.
 
 **record** writes the session logs to `sessions/` and `manifest.json` to an
-empty directory. The manifest holds the contract hash, the pipeline config, the
-scenarios and the judge model, and for each run its latency and the cost and
-latency of each agent and judge call.
+empty directory, for one suite: a second one on the same `ProxyBoundary` raises
+`RecordingError` before any run. The manifest holds the contract hash, the
+pipeline config, the scenarios and the judge model, and for each run its latency
+and the cost and latency of each agent and judge call.
 
 **replay** needs no network: every call is served from the recording, and its
 logs go to another directory. Costs and latencies come from the manifest, so a

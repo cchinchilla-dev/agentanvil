@@ -34,13 +34,13 @@ class ProxySessions:
 
     def __init__(
         self,
-        recording_dir: Path,
+        recording_dir: str | Path,
         *,
         mode: Literal["record", "replay"],
         upstream: str = "https://api.openai.com/v1",
         judge_upstream: str | None = None,
         api_key: str = "",
-        log_dir: Path | None = None,
+        log_dir: str | Path | None = None,
         client: httpx.Client | None = None,
     ) -> None:
         self.recording_dir = Path(recording_dir)
@@ -48,7 +48,8 @@ class ProxySessions:
         self.upstream = upstream
         self.judge_upstream = judge_upstream
         self._judge_auth = api_key
-        self._log_dir, self._client = log_dir, client
+        self._log_dir = None if log_dir is None else Path(log_dir)
+        self._client = client
         self._server: ProxyServer | None = None
         self._logs: Path | None = None
         self._scratch: Path | None = None

@@ -53,9 +53,10 @@ class ProxyBoundary(JudgeSessions):
     ) -> None:
         """Start a record; in replay, `RecordingError` unless the suite is the recorded one.
 
-        A record refuses, before any run, an upstream that is not an http(s) URL
-        and a judge it cannot send upstream. With ``timeout_ms``, the proxy waits
-        no longer for an answer, so a run killed during a call ends soon after.
+        A record refuses, before any run, a second suite, an upstream that is not
+        an http(s) URL and a judge it cannot send upstream. With ``timeout_ms``,
+        the proxy waits no longer for an answer, so a run killed during a call
+        ends soon after.
         """
         suite = RecordingManifest(
             contract_hash=contract_hash,
@@ -64,6 +65,8 @@ class ProxyBoundary(JudgeSessions):
             judge_model=judge.model if judge is not None else None,
         )
         if self.mode == "record":
+            if self._manifest is not None:
+                raise RecordingError("a recording holds one suite: use another ProxyBoundary")
             self._judge_target = self._judge_upstream(judge)
             for url in (self.upstream, self._judge_target):
                 try:
