@@ -1,0 +1,54 @@
+# Reports — an evaluation as JSON or Markdown
+
+`agentanvil.reporter.render` turns the `SuiteResult` that `run_scenarios`
+returns into the text of a report. The same result always gives the same text:
+the times in it come from the runs, never from the clock.
+
+```python
+from pathlib import Path
+
+from agentanvil.reporter import ReportFormat, render
+
+Path("report.json").write_text(render(suite, ReportFormat.JSON), encoding="utf-8")
+Path("report.md").write_text(render(suite, ReportFormat.MARKDOWN), encoding="utf-8")
+```
+
+| Format | For | Holds |
+|---|---|---|
+| `ReportFormat.JSON` | CI and other tools | The whole result |
+| `ReportFormat.MARKDOWN` | A pull request or an issue | The verdict, its figures and the detail of the failed runs |
+
+HTML and SARIF raise `NotImplementedError`.
+
+## JSON
+
+The fields of `SuiteResult` with sorted keys, plus `format_version`, which goes
+up when a field is removed, is renamed or changes meaning; a new field leaves it
+as it is. Nothing is left out, so `SuiteResult.model_validate_json` reads the
+report back. Amounts of money are strings, which keep every decimal.
+
+The JSON report holds the agent's responses, its tool arguments, the end of its
+stderr when it fails, and the text that each rule caught. Treat it as you would
+the agent's logs before you publish it.
+
+## Markdown
+
+- The verdict, the contract's name, version and hash, the pass rate and each
+  pass^k with their intervals, the cost, and one row per scenario.
+- For each failed run, its objective, judge, human and composite scores apart,
+  then its findings, errors and judge verdicts.
+- Where the first run happened: time, versions, runner, container and seed.
+
+**Untrusted text.** What an agent or a judge wrote is shown as inline code, on
+one line and cut to 300 characters, so GitHub activates no mention, link or
+image in it. Characters that do not print are written as escapes, and so is `|`,
+which would split a table cell.
+
+**What a rule caught.** The text matched by a `check: rule` policy or a
+forbidden pattern is replaced by its length, also where an error or the judge
+quotes it. A judge that rewrites that text, for example a card number with
+dashes, can still get past the pattern. The agent's response and its stderr are
+never shown.
+
+**Size.** At most 65,536 characters, GitHub's limit for a comment. A longer
+report leaves out whole scenario rows and whole failed runs, and says how many.

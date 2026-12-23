@@ -103,6 +103,10 @@ agentanvil proxy --log-dir recordings
 # http://127.0.0.1:8090/s/<session>/agent/v1 as the agent's base URL
 ```
 
+## Reports (unreleased)
+
+`agentanvil.reporter.render` writes an evaluation as JSON, for CI and other tools, or as Markdown to paste in a pull request. Details in [docs/reports.md](docs/reports.md).
+
 ## Architecture
 
 ```
@@ -123,7 +127,8 @@ AgentAnvil
 │                    single LLM judge with structured verdicts                          unreleased
 │                    pipeline: scenarios × repeats → runner → both layers → verdict     unreleased
 │                    LLM-judge panel; human (active sampling)                           planned
-└── Reporter       — HTML, JSON, and Markdown reports + CI quality gate                 planned (#12)
+└── Reporter       — JSON and Markdown reports                                          unreleased
+                     HTML report (#12); CI quality gate                                 planned
 ```
 
 ## Ecosystem
