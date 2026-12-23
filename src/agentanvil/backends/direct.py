@@ -99,7 +99,15 @@ class DirectBackend(LLMBackend):
             self._retry,
         )
         latency_ms = (time.monotonic_ns() - start) // 1_000_000
-        return self._client.normalise(raw, latency_ms=latency_ms)
+        try:
+            return self._client.normalise(raw, latency_ms=latency_ms)
+        except BackendError:
+            raise
+        except (LookupError, TypeError, ValueError, AttributeError, ArithmeticError) as exc:
+            reason = f"{type(exc).__name__}: {exc}".splitlines()[0]
+            raise BackendError(
+                f"{self.provider} sent a response that AgentAnvil cannot read ({reason})"
+            ) from exc
 
     async def stream(
         self,

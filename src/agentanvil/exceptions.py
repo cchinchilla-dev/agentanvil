@@ -26,6 +26,17 @@ class BackendError(AgentAnvilError):
     """
 
 
+class PricingError(BackendError, KeyError):
+    """Raised when the pricing table has no usable price for a model.
+
+    Also a `KeyError`, which is what a missing or malformed price raised before this class existed.
+    """
+
+    def __str__(self) -> str:
+        # `KeyError.__str__` would wrap the message in quotes.
+        return Exception.__str__(self)
+
+
 class BudgetExceededError(BackendError):
     """Raised when a backend has spent its ``max_cost_usd``.
 

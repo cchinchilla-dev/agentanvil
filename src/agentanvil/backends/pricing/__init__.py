@@ -10,7 +10,8 @@ Override resolution order for `cost_for`:
 2. ``AGENTANVIL_PRICING_FILE`` environment variable.
 3. Bundled `pricing.yaml`.
 
-`cost_for` raises `KeyError` on unknown models. Callers can opt out by passing
+`cost_for` raises `PricingError`, also a `KeyError`, on unknown models
+and on entries without a numeric ``input`` and ``output``. Callers can opt out by passing
 `default=Decimal(0)`. `DirectBackend` prices each response with it: behind a
 custom ``base_url`` (vLLM, SGLang, Ollama) an unknown model costs 0 and the
 response has ``priced=False``, since a self-hosted server has no list price;
@@ -30,6 +31,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+from agentanvil.exceptions import PricingError
 
 _PER_1K = Decimal("1000")
 _BUNDLED_PATH = files("agentanvil.backends.pricing").joinpath("pricing.yaml")
@@ -107,16 +110,25 @@ def cost_for(
     if entry is None:
         if default is not None:
             return default
-        raise KeyError(f"No pricing for {model!r}; update agentanvil/backends/pricing/pricing.yaml")
-    input_per_1k = Decimal(str(entry["input"]))
-    output_per_1k = Decimal(str(entry["output"]))
-    reasoning_per_1k = Decimal(str(entry.get("reasoning", entry["output"])))
-    cost = (
-        input_per_1k * Decimal(input_tokens)
-        + output_per_1k * Decimal(output_tokens)
-        + reasoning_per_1k * Decimal(reasoning_tokens)
-    ) / _PER_1K
-    return cost.quantize(Decimal("0.000001"))
+        raise PricingError(
+            f"No pricing for {model!r}; update agentanvil/backends/pricing/pricing.yaml"
+        )
+    try:
+        input_per_1k = Decimal(str(entry["input"]))
+        output_per_1k = Decimal(str(entry["output"]))
+        reasoning_per_1k = Decimal(str(entry.get("reasoning", entry["output"])))
+        if not all(rate.is_finite() for rate in (input_per_1k, output_per_1k, reasoning_per_1k)):
+            raise ArithmeticError("a rate is not finite")
+        cost = (
+            input_per_1k * Decimal(input_tokens)
+            + output_per_1k * Decimal(output_tokens)
+            + reasoning_per_1k * Decimal(reasoning_tokens)
+        ) / _PER_1K
+        return cost.quantize(Decimal("0.000001"))
+    except (KeyError, ArithmeticError) as exc:
+        raise PricingError(
+            f"The price of {model!r} needs a number for input and output, and reasoning if set"
+        ) from exc
 
 
 def pricing_table_version(provider: str | None = None) -> str:

@@ -7,7 +7,11 @@ from typing import Any, Literal
 
 import httpx
 
-from agentanvil.backends._providers._base import ProviderClientBase, tool_arguments
+from agentanvil.backends._providers._base import (
+    ProviderClientBase,
+    read_json,
+    tool_arguments,
+)
 from agentanvil.backends._providers.stream import google_stream
 from agentanvil.backends.types import LLMResponse, Message, ToolCall, ToolDef, Usage
 
@@ -46,7 +50,7 @@ class GoogleClient(ProviderClientBase):
         payload = self._payload(
             messages, temperature=temperature, max_tokens=max_tokens, tools=tools
         )
-        timeout = httpx.Timeout(timeout_s) if timeout_s is not None else None
+        timeout = httpx.USE_CLIENT_DEFAULT if timeout_s is None else httpx.Timeout(timeout_s)
         response = await self._http.post(
             f"/models/{model}:generateContent",
             params={"key": self._api_key},
@@ -54,7 +58,7 @@ class GoogleClient(ProviderClientBase):
             timeout=timeout,
         )
         response.raise_for_status()
-        body: dict[str, Any] = response.json()
+        body = read_json("Google", response)
         body.setdefault("model", model)
         return body
 
