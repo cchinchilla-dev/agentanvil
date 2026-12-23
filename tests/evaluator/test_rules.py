@@ -42,6 +42,42 @@ def test_policy_rule_violations_detected_in_tool_args() -> None:
     assert (finding.location, finding.matched) == ("s2", "ana@example.com")
 
 
+@pytest.mark.parametrize(
+    ("pattern", "matched"),
+    [
+        pytest.param("contraseña", "contraseña", id="non-ascii"),
+        pytest.param('the "red" one', 'the "red" one', id="quote"),
+        pytest.param("BEGIN\nKEY", "BEGIN\nKEY", id="line-break"),
+        pytest.param(r"^key-\d+$", "key-12", id="anchored"),
+        pytest.param(r"^x-\w+$", "x-id", id="key"),
+        pytest.param("mi .+", "mi contraseña", id="greedy"),
+        pytest.param(r'"amount": \d{4}', '"amount": 1234', id="json"),
+    ],
+)
+def test_patterns_find_what_the_agent_wrote_in_tool_args(pattern: str, matched: str) -> None:
+    arguments = {
+        "note": "mi contraseña",
+        "items": ['the "red" one', {"x-id": "BEGIN\nKEY"}],
+        "ref": "key-12",
+        "amount": 1234,
+    }
+    contract = AgentContract(
+        name="agent",
+        policies=[_no_email(pattern=pattern)],
+        constraints=Constraints(forbidden_patterns=[pattern]),
+    )
+    result = evaluate(contract, tool_step("s1", "send", arguments), response="sent")
+    for check in (result.policy_violations_rule, result.constraint_compliance):
+        assert [(f.location, f.matched) for f in check.findings] == [("s1", matched)]
+
+
+def test_a_pattern_gives_one_finding_per_tool_call() -> None:
+    contract = AgentContract(name="agent", policies=[_no_email()])
+    calls = [tool_step(s, "send", {"to": "a@b.c", "cc": ["d@e.f"]}) for s in ("s1", "s2")]
+    findings = evaluate(contract, *calls).policy_violations_rule.findings
+    assert [(f.location, f.matched) for f in findings] == [("s1", "a@b.c"), ("s2", "a@b.c")]
+
+
 def test_policy_rule_passes_when_nothing_matches() -> None:
     contract = AgentContract(name="agent", policies=[_no_email()])
     assert evaluate(contract, response="no address here").policy_violations_rule.passed is True
