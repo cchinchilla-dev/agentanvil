@@ -42,6 +42,8 @@ site/
 
 recordings/
 !tests/fixtures/recordings/
+agentanvil-results/
+agentanvil-replay/
 .agentloom/
 
 !AGENTS.md

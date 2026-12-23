@@ -18,7 +18,8 @@ Path("report.md").write_text(render(suite, ReportFormat.MARKDOWN), encoding="utf
 | `ReportFormat.JSON` | CI and other tools | The whole result |
 | `ReportFormat.MARKDOWN` | A pull request or an issue | The verdict, its figures and the detail of the failed runs |
 
-HTML and SARIF raise `NotImplementedError`.
+`agentanvil run` and `agentanvil replay` write both, as `report.json` and
+`report.md`. HTML and SARIF raise `NotImplementedError`.
 
 ## JSON
 

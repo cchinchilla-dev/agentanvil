@@ -11,7 +11,8 @@ Project rules for contributors and AI coding assistants. Any assistant that read
 - `uv run ruff check src/ tests/` — lint
 - `uv run ruff format src/ tests/` — format
 - `uv run mypy src/` — strict type check
-- `uv run agentanvil validate path/to/contract.yaml` — validate a contract (`run` is a placeholder until 0.2.0)
+- `uv run agentanvil validate path/to/contract.yaml` — validate a contract
+- `uv run agentanvil run agent.py -c contract.yaml --judge openai:gpt-4.1-mini` — evaluate an agent; `agentanvil replay` repeats a recorded evaluation offline
 - `uv run agentanvil proxy --log-dir recordings` — run the transport proxy ([docs/transport-proxy.md](docs/transport-proxy.md))
 
 ## Rules
@@ -49,7 +50,7 @@ Implemented (0.1.x):
 - `pipeline/` — `run_scenarios` takes each scenario and repeat through a `Runner`, both evaluation layers and `verdict` (`verdict.py`) to a `RunOutcome`, with pass^k over the suite in a `SuiteResult` (`results.py`); settings, contract hash and run ids in `config.py`; scenario sets in `scenarios.py`; golden-report normalisation in `compare.py`; `ProxyBoundary` (`llm_boundary.py`, judge sessions in `judge_sessions.py`, the proxy and its sessions in `proxy_sessions.py`, manifest and costs in `recording.py`) records or replays the agent's and the judge's LLM calls through the transport proxy
 - `reporter/` — `render` writes a `SuiteResult` as JSON (`json_reporter.py`) or Markdown (`markdown_reporter.py`; untrusted text goes through `_text.py`); see [docs/reports.md](docs/reports.md)
 - `exceptions.py` — `AgentAnvilError` hierarchy
-- `cli/main.py` — Typer CLI (`version`, `validate`, `proxy`; `run` is a placeholder)
+- `cli/main.py` — Typer CLI (`version`, `validate`, `run`, `replay`, `proxy`); what `run` and `replay` share is in `cli/_helpers.py`
 
 Planned (0.2.0, roadmap #18): analyzer (#5), generator (#6), `DockerRunner` (#7), HTML report (#12). K8sRunner comes later.
 
