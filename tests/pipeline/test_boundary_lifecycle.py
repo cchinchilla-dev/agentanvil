@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -13,6 +14,7 @@ import pytest
 
 from agentanvil.exceptions import RecordingError, ReplayDivergenceError
 from agentanvil.pipeline import PipelineConfig, ProxyBoundary, proxy_sessions, run_scenarios
+from agentanvil.record_replay.proxy_session import ProxySession
 from agentanvil.runner import SubprocessRunner
 from tests.fixtures.toy_llm import AGENT, Upstream, contract, run_toy_llm
 from tests.pipeline.test_judge_routing import ONE
@@ -34,17 +36,28 @@ async def test_a_cancelled_suite_still_stops_the_proxy(tmp_path: Path) -> None:
     assert boundary._server is None
 
 
-async def test_a_run_cancelled_during_a_call_still_closes_its_session(tmp_path: Path) -> None:
+async def test_a_run_cancelled_during_a_call_still_closes_its_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    closed = threading.Event()
+    close = ProxySession.close
+
+    def signalled(session: ProxySession) -> dict[str, int]:
+        try:
+            return close(session)
+        finally:
+            closed.set()
+
+    monkeypatch.setattr(ProxySession, "close", signalled)
     upstream = Upstream(delay_s=0.8)
     log = tmp_path / "rec" / "sessions" / "known-order-r0-agent.jsonl"
     async with ProxyBoundary(tmp_path / "rec", mode="record", client=upstream.transport()) as b:
-        with anyio.move_on_after(0.5):
-            await run_toy_llm(b)
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(run_toy_llm, b)
+            assert await anyio.to_thread.run_sync(upstream.called.wait, 30)
+            tasks.cancel_scope.cancel()
         assert b._running().sessions == {}
-    for _ in range(40):
-        if log.read_text(encoding="utf-8").splitlines()[-1].startswith('{"crossings"'):
-            break
-        await anyio.sleep(0.1)
+        assert await anyio.to_thread.run_sync(closed.wait, 30)
     assert log.read_text(encoding="utf-8").splitlines()[-1].startswith('{"crossings"')
 
 
@@ -61,6 +74,19 @@ async def test_a_record_that_cannot_bind_leaves_its_directory_reusable(
                 pass
     assert not (tmp_path / "rec").exists()
     await record(tmp_path / "rec")
+
+
+async def test_two_records_never_share_a_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with ProxyBoundary(tmp_path / "rec", mode="record"):
+        late = ProxyBoundary(tmp_path / "rec", mode="record")
+        # as if it had found the directory empty just before the first one took it
+        monkeypatch.setattr(late, "_prepare_logs", lambda: tmp_path / "rec" / "sessions")
+        with pytest.raises(RecordingError, match="cannot start the proxy"):
+            async with late:
+                pass
+        assert (tmp_path / "rec" / "sessions").is_dir()
 
 
 async def test_a_record_that_cannot_write_is_a_recording_error(tmp_path: Path) -> None:

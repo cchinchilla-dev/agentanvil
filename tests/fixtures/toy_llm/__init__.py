@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -39,7 +40,7 @@ class Upstream:
 
     For tests: ``delay_s`` slows the agent's calls, ``fail_status`` answers the
     first agent call with that error, and ``broken_judge`` answers the judge
-    with no choices.
+    with no choices. ``called`` is set once an agent call arrives.
     """
 
     def __init__(
@@ -53,6 +54,7 @@ class Upstream:
     ) -> None:
         self.requests: list[dict[str, Any]] = []
         self.urls: list[str] = []
+        self.called = threading.Event()
         self._usage = usage
         self._model = model
         self._delay_s = delay_s
@@ -88,6 +90,7 @@ class Upstream:
             }
             finish, usage = "tool_calls", {"prompt_tokens": 400, "completion_tokens": 40}
         else:
+            self.called.set()
             time.sleep(self._delay_s)
             text = body["messages"][-1]["content"]
             found = "7" in text

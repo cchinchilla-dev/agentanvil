@@ -24,7 +24,7 @@ from agentanvil.record_replay.proxy_log import Crossing
 
 MANIFEST = "manifest.json"
 SESSIONS = "sessions"
-_SAFE_ID = re.compile(r"[A-Za-z0-9_-]{1,50}")
+_SAFE_ID = re.compile(r"(?!s[0-9a-f]{16}$)[A-Za-z0-9_-]{1,50}")  # not the shape of a hashed id
 
 
 class CrossingCost(BaseModel):
@@ -76,9 +76,9 @@ class RecordingManifest(BaseModel):
 def run_key(scenario_id: str, repeat: int) -> str:
     """The name of one run in session ids and the manifest: ``<scenario id>-r<repeat>``.
 
-    A scenario id outside ``[A-Za-z0-9_-]`` or longer than 50 characters is
-    replaced by ``s`` and 16 hex characters of its SHA-256, so the session id
-    stays a valid proxy name.
+    A scenario id outside ``[A-Za-z0-9_-]``, longer than 50 characters or that
+    already looks like a replacement is replaced by ``s`` and 16 hex characters of
+    its SHA-256, so the session id stays a valid proxy name.
     """
     name = scenario_id
     if _SAFE_ID.fullmatch(scenario_id) is None:

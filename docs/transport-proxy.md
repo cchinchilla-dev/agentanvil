@@ -260,8 +260,9 @@ pipeline's process, on 127.0.0.1 in a background thread, and opens two sessions
 per run, named from the scenario and the repeat
 (never from the run id): `<scenario>-r<repeat>-agent` while the agent runs, and
 `<scenario>-r<repeat>-judge` while the judge evaluates it. A scenario id outside
-`[A-Za-z0-9_-]` or longer than 50 characters becomes `s` and 16 hex characters
-of its SHA-256.
+`[A-Za-z0-9_-]`, longer than 50 characters or already of that form becomes `s`
+and 16 hex characters of its SHA-256. This proxy has no `/_anvil/sessions` routes
+(404), so the agent can neither open nor close a session.
 
 ```python
 async with ProxyBoundary("recordings/toy", mode="record") as boundary:
@@ -303,9 +304,10 @@ timeout or upstream error is not reproduced, since every call is answered at
 once from the recording, and the error message names the upstream errors the
 recording met.
 
-A record waits for each upstream answer no longer than the suite's timeout,
-unless it was given its own `client`. A run killed or cancelled during a call
-returns at once, and its session closes when that call ends.
+A record gives up on an upstream that stays silent for the suite's timeout,
+unless it was given its own `client`. An agent run cancelled during a call
+returns at once, and its session closes when that call ends. A run that times
+out during a call, or a judge cancelled during one, waits for that call to end.
 
 A suite that fails or is cancelled midway still stops the proxy and closes its
 sessions. A record that wrote no log leaves no directory behind. One that did

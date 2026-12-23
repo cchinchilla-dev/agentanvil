@@ -6,8 +6,12 @@ import json
 import os
 import sys
 from decimal import Decimal
+from http.client import HTTPConnection
 from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
 
+import anyio
 import httpx
 import pytest
 
@@ -87,6 +91,35 @@ async def test_a_recording_holds_one_suite(tmp_path: Path) -> None:
             await run_toy_llm(b)
     assert len(upstream.requests) == calls
     assert RecordingManifest.read(tmp_path / "rec") == manifest
+
+
+@pytest.mark.parametrize("mode", ["record", "replay"])
+async def test_the_agent_cannot_open_or_close_sessions(
+    tmp_path: Path, mode: Literal["record", "replay"]
+) -> None:
+    if mode == "replay":
+        await record(tmp_path / "rec")
+    config = {"session_id": "live", "roles": {"agent": {"upstream": "http://up/v1"}}}
+    async with ProxyBoundary(tmp_path / "rec", mode=mode, client=offline()) as b:
+        b.open("known-order-r0-agent", "agent")
+        address = urlsplit(b.url("known-order-r0-agent", "agent")).netloc
+
+        def status(method: str, path: str, body: str | None = None) -> int:
+            connection = HTTPConnection(address, timeout=10)
+            try:
+                connection.request(method, path, body)
+                return connection.getresponse().status
+            finally:
+                connection.close()
+
+        opened = await anyio.to_thread.run_sync(
+            status, "POST", "/_anvil/sessions", json.dumps(config)
+        )
+        closed = await anyio.to_thread.run_sync(
+            status, "DELETE", "/_anvil/sessions/known-order-r0-agent"
+        )
+        assert (opened, closed) == (404, 404)
+        assert list(b._running().sessions) == ["known-order-r0-agent"]
 
 
 async def test_directories_may_be_strings(tmp_path: Path) -> None:

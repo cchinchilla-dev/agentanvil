@@ -43,7 +43,11 @@ _SESSION = re.compile(r"^/_anvil/sessions/([A-Za-z0-9_-]{1,64})$")
 
 
 class ProxyServer(ThreadingHTTPServer):
-    """Threaded HTTP server holding the open sessions; one thread per connection."""
+    """Threaded HTTP server holding the open sessions; one thread per connection.
+
+    With ``control=False`` the ``/_anvil/sessions`` routes answer 404, for a caller
+    in this process that opens and closes the sessions itself.
+    """
 
     daemon_threads = True
 
@@ -54,11 +58,13 @@ class ProxyServer(ThreadingHTTPServer):
         *,
         timeout: float = 600.0,
         client: httpx.Client | None = None,
+        control: bool = True,
     ) -> None:
         if ":" in address[0]:
             self.address_family = socket.AF_INET6
         super().__init__(address, _Handler)
         self.log_dir = log_dir
+        self.control = control
         self.sessions: dict[str, ProxySession] = {}
         self.sessions_lock = threading.Lock()
         self.client = client or httpx.Client(timeout=timeout)
@@ -126,7 +132,7 @@ class _Handler(BaseHTTPRequestHandler):
         body = self._body()
         if body is None:
             return
-        if self.path == "/_anvil/sessions":
+        if self.server.control and self.path == "/_anvil/sessions":
             self._open(body)
         elif match := _COMPLETIONS.match(self.path):
             self._complete(match.group(1), match.group(2), body)
@@ -134,7 +140,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(404, _error(f"no route for POST {self.path}"))
 
     def _delete(self) -> None:
-        if not (match := _SESSION.match(self.path)):
+        if not self.server.control or not (match := _SESSION.match(self.path)):
             self._send(404, _error(f"no route for DELETE {self.path}"))
             return
         with self.server.sessions_lock:

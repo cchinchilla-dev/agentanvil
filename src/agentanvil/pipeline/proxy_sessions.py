@@ -58,9 +58,11 @@ class ProxySessions:
     async def __aenter__(self) -> ProxySessions:
         try:
             logs = self._prepare_logs()
-            self._server = ProxyServer(("127.0.0.1", 0), logs, client=self._client)
-            self._created = [d for d in (self.recording_dir, logs) if not d.exists()]
-            logs.mkdir(parents=True, exist_ok=True)
+            # no control routes: the agent could open a live session, or close its own
+            self._server = ProxyServer(("127.0.0.1", 0), logs, client=self._client, control=False)
+            created = [d for d in (self.recording_dir, logs) if not d.exists()]
+            logs.mkdir(parents=True, exist_ok=self.mode == "replay")  # one record per directory
+            self._created = created
         except OSError as exc:
             if self._server is not None:
                 self._server.server_close()
@@ -164,7 +166,7 @@ class ProxySessions:
             return server.sessions.pop(sid)
 
     def limit_upstream(self, timeout_ms: int) -> None:
-        """Wait at most ``timeout_ms`` for each upstream answer, when the proxy owns its client."""
+        """Give up on an upstream silent for ``timeout_ms``, when the proxy owns its client."""
         if self._client is None:
             self._running().client.timeout = httpx.Timeout(timeout_ms / 1000)
 

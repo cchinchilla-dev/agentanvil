@@ -56,6 +56,12 @@ def test_unsafe_scenario_ids_get_a_hashed_session_id(scenario_id: str) -> None:
     assert len(session_id("y" * 50, 999_999, "judge")) <= 64
 
 
+def test_a_scenario_id_shaped_like_a_hashed_one_keeps_its_own_name() -> None:
+    hashed = run_key("order 7", 0).removesuffix("-r0")
+    assert run_key(hashed, 0) != run_key("order 7", 0)
+    assert run_key("s" + "a" * 15, 0) == "s" + "a" * 15 + "-r0"
+
+
 def test_crossings_are_priced_with_reasoning_billed_once(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pricing, "_TABLE", PRICES)
     cost = crossing_cost(crossing({"model": "toy-model", "usage": USAGE}))
