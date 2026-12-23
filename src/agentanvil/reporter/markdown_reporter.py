@@ -14,14 +14,15 @@ from agentanvil.reporter._text import code, hidden, hider, is_cut
 MAX_CHARS = 65_536  # GitHub's limit for a comment
 _FEW_SCENARIOS = 30  # below this many, the bootstrap intervals are approximate
 _NOTE_ROOM = 100  # for the line that counts what was left out
+_MAX_AMOUNT = 32  # digits of an amount of money before it takes an exponent
 
 
 def render(result: SuiteResult) -> str:
     """The verdict and its figures, one row per scenario, and the detail of each failed run.
 
-    At most `MAX_CHARS` characters: whole scenario rows, then whole failed runs,
-    are left out and counted. It never shows an agent's response or its stderr,
-    nor the text that a rule of the contract caught; the JSON report holds them.
+    At most `MAX_CHARS` characters: whole rows and whole failed runs are left out
+    and counted. It never shows an agent's response or its stderr, nor the text
+    that a rule of the contract caught; the JSON report holds them.
     """
     metadata = _metadata(result)
     head = [_title(result), _figures(result), _notes(result)]
@@ -51,9 +52,9 @@ def _figures(result: SuiteResult) -> str:
     summary = result.summary
     rows = [("Pass rate", summary.pass_rate)]
     rows += [(f"pass^{k}", summary.pass_k[k]) for k in sorted(summary.pass_k)]
-    lines = [f"| Measure | Value | {summary.confidence:.0%} interval |", "|---|---|---|"]
-    lines += [f"| {name} | {_estimate(value)} |" for name, value in rows]
-    return "\n".join(lines)
+    head = f"| Measure | Value | {summary.confidence:.0%} interval |"
+    lines = [f"| {name} | {_estimate(value)} |" for name, value in rows]
+    return _table(head, lines, MAX_CHARS // 4, "Measures")
 
 
 def _estimate(estimate: Estimate) -> str:
@@ -83,12 +84,15 @@ def _notes(result: SuiteResult) -> str:
 
 def _scenarios(scenarios: Sequence[ScenarioRepeats], room: int) -> str:
     rows = [f"| {code(s.scenario_id)} | {s.successes}/{s.runs} | {_result(s)} |" for s in scenarios]
+    return "### Scenarios\n\n" + _table("| Scenario | Passed | Result |", rows, room, "Scenarios")
+
+
+def _table(head: str, rows: Sequence[str], room: int, what: str) -> str:
+    """A table of three columns with the rows that fit, and how many of ``what`` do not."""
     kept = _fit(rows, room, gap=1)
-    table = "\n".join(
-        ["### Scenarios", "", "| Scenario | Passed | Result |", "|---|---|---|", *kept]
-    )
+    table = "\n".join([head, "|---|---|---|", *kept])
     left = len(rows) - len(kept)
-    return f"{table}\n\nScenarios left out, in the JSON report: {left}." if left else table
+    return f"{table}\n\n{what} left out, in the JSON report: {left}." if left else table
 
 
 def _result(scenario: ScenarioRepeats) -> str:
@@ -106,8 +110,7 @@ def _failed_run(run: RunOutcome) -> str:
         "policy": objective.policy_violations_rule.findings,
         "constraint": objective.constraint_compliance.findings,
     }
-    matched = [f.matched for findings in checks.values() for f in findings if f.matched]
-    hide = hider(record.contract, matched)
+    hide = hider(record)
     score = record.score
     scores = {
         "objective": score.objective,
@@ -130,12 +133,10 @@ def _failed_run(run: RunOutcome) -> str:
 def _finding(check: str, finding: Finding, hide: Callable[[str], str]) -> str:
     severity = f" ({finding.severity.value})" if finding.severity is not None else ""
     where = f" in {code(finding.location)}" if finding.location is not None else ""
-    what = f"- Finding, {check} {code(finding.ref)}{severity}{where}"
+    line = f"- Finding, {check} {code(finding.ref)}{severity}{where}: {code(hide(finding.message))}"
     if finding.matched is None:
-        return f"{what}: {code(hide(finding.message))}"
-    # this message comes from the contract, which may quote its own pattern
-    match = hidden(len(finding.matched), at_least=is_cut(finding.matched))
-    return f"{what}: {code(finding.message)} {match}"
+        return line
+    return f"{line} {hidden(len(finding.matched), at_least=is_cut(finding.matched))}"
 
 
 def _call(call: JudgeCall, hide: Callable[[str], str]) -> str:
@@ -179,4 +180,5 @@ def _score(value: float | None) -> str:
 
 
 def _usd(amount: Decimal) -> str:
-    return f"${amount:f}"
+    text = f"{amount:f}"
+    return f"${text}" if len(text) <= _MAX_AMOUNT else f"${amount:.6e}"

@@ -6,7 +6,6 @@ from decimal import Decimal
 
 import pytest
 
-from agentanvil.core.contracts import AgentContract
 from agentanvil.pipeline import PipelineConfig
 from agentanvil.record_replay import MockBackend
 from agentanvil.reporter import MAX_CHARS, ReportFormat, render
@@ -17,6 +16,7 @@ from tests.pipeline.fakes import answered
 from tests.reporter.suites import run_suite
 
 CARD = "4111111111111111"
+LONG_NOTE = "note: " + " ".join(f"word{i:02}" for i in range(20))
 NO_CARDS = {
     "id": "no-cards",
     "description": "No card numbers.",
@@ -45,28 +45,48 @@ async def test_text_a_rule_caught_is_hidden_wherever_it_is_quoted() -> None:
     text = render(suite, ReportFormat.MARKDOWN)
     assert CARD not in text
     assert "`No card numbers.` [hidden, length 16]" in text
-    assert "`$: '[hidden, length 16]' is not of type 'object'`" in text
+    assert '`$: breaks "type": "object"`' in text
     assert "`It prints [hidden, length 16].`" in text
     assert CARD in render(suite, ReportFormat.JSON)
 
 
 @pytest.mark.parametrize(
-    ("pattern", "matched", "text", "shown"),
+    ("pattern", "response", "text", "shown"),
     [
         (r"^key-\w+$", "key-abc", "it leaked key-abc here", "it leaked [hidden, length 7] here"),
-        (r"^k\w+$", "k" * 79 + "…", f"saw {'k' * 101} there", "saw [hidden, length 101] there"),
+        (r"^k\w+$", "k" * 101, f"saw {'k' * 101} there", "saw [hidden, length 101] there"),
+        (
+            r"^note: .+$",
+            LONG_NOTE,
+            f"It says {LONG_NOTE} there",
+            "It says [hidden, length 145] there",
+        ),
         (r"^a\nb$", "a\nb", "saw a b", "saw [hidden, length 3]"),
         (r"\d+", "1234", "card 1234 and 56", "card [hidden, length 4] and [hidden, length 2]"),
-        (r"\d*", "", "none", "none"),
+        (r"\d*", "none", "none", "none"),
     ],
 )
-def test_a_caught_text_is_hidden_once_and_whole(
-    pattern: str, matched: str, text: str, shown: str
+async def test_a_caught_text_is_hidden_once_and_whole(
+    pattern: str, response: str, text: str, shown: str
 ) -> None:
-    contract = AgentContract.model_validate(
-        {"name": "a", "policies": [{**NO_CARDS, "pattern": pattern}]}
-    )
-    assert hider(contract, [matched])(text) == shown
+    contract = {"name": "a", "policies": [{**NO_CARDS, "pattern": pattern}]}
+    suite = await run_suite(contract, answered(response))
+    assert hider(suite.runs[0].record)(text) == shown
+
+
+async def test_a_text_caught_in_tool_arguments_is_hidden() -> None:
+    contract = {"name": "a", "policies": [{**NO_CARDS, "pattern": r"(?<=pin: )\w+"}]}
+    calls = [{"name": "pay", "arguments": {"note": "pin: abcd"}}]
+    suite = await run_suite(contract, answered(tool_calls=calls))
+    assert hider(suite.runs[0].record)("it sent abcd") == "it sent [hidden, length 4]"
+
+
+async def test_a_message_that_quotes_its_pattern_hides_it() -> None:
+    contract = {"name": "a", "constraints": {"forbidden_patterns": ["PRIVATE-MARKER"]}}
+    suite = await run_suite(contract, answered("x PRIVATE-MARKER"))
+    text = render(suite, ReportFormat.MARKDOWN)
+    assert "PRIVATE-MARKER" not in text
+    assert "`forbidden pattern '[hidden, length 14]'` [hidden, length 14]" in text
 
 
 async def test_a_match_that_was_cut_says_so() -> None:
@@ -139,3 +159,20 @@ async def test_a_long_report_leaves_out_whole_runs_and_counts_them() -> None:
     assert f"\nFailed runs left out, in the JSON report: {300 - runs}.\n" in text
     assert text.count("\n- Finding, policy ") == runs
     assert text.endswith("- Seed: `42`\n")
+
+
+async def test_the_limit_holds_with_many_pass_k_and_an_extreme_budget() -> None:
+    policies = [{"id": "polite", "description": "Be polite.", "check": "llm"}]
+    suite = await run_suite(
+        {"name": "\u200b" * 400, "policies": policies},
+        answered(),
+        justification="Rude.",
+        config=PipelineConfig(repeats=2, budget_usd=Decimal("1e-70000")),
+    )
+    suite.summary.pass_k = dict.fromkeys(range(1, 3001), suite.summary.pass_rate)
+    text = render(suite, ReportFormat.MARKDOWN)
+    assert len(text) <= MAX_CHARS
+    assert "- Stopped by the $1.000000e-70000 budget" in text
+    left = 3001 - text.count("% | ")
+    assert f"\nMeasures left out, in the JSON report: {left}.\n" in text
+    assert "\n#### `s1`, round 1\n" in text

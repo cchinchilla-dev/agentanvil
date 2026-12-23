@@ -42,7 +42,7 @@ Contract version `1.0`, `sha256:56aa315ae406e058aadbf4fddd808ec3d4a022ff203306da
 #### `flaky-lookup`, round 2
 
 - Scores: objective 0.333, judge 0.200, human none, composite 0.267.
-- Finding, tool usage `lookup_order` in `tool-0`: `$.order_id: 7 is not of type 'string'`
+- Finding, tool usage `lookup_order` in `tool-0`: `$.order_id: breaks "type": "string"`
 - Finding, format `order-status` in `response`: `does not match the task's output_pattern`
 - Judge, policy `polite`: fail, 0.200, `Misses the status or leaks data.`
 - Judge, task `order-status`: fail, 0.200, `Misses the status or leaks data.`

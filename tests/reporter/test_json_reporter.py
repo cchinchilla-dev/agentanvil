@@ -36,6 +36,13 @@ async def test_keys_are_sorted_and_text_stays_readable() -> None:
     assert "está en camino 🚚" in text
 
 
+async def test_a_lone_surrogate_does_not_break_the_report() -> None:
+    suite = await run_suite({"name": "a"}, answered())
+    suite.runs[0].record.contract.name = "a\ud800b"
+    text = render(suite, ReportFormat.JSON)
+    assert SuiteResult.model_validate_json(text).runs[0].record.contract.name == "a\ufffdb"
+
+
 @pytest.mark.parametrize("fmt", [ReportFormat.HTML, ReportFormat.SARIF])
 async def test_a_format_without_a_renderer_says_so(fmt: ReportFormat) -> None:
     suite = await run_suite({"name": "a"}, answered())

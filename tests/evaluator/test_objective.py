@@ -58,7 +58,22 @@ def test_tool_correctness_reports_schema_failures() -> None:
     check = evaluate(contract, tool_step("s1", "get_weather", {"city": 3}))
     [finding] = check.tool_usage_correctness.findings
     assert (finding.ref, finding.location) == ("get_weather", "s1")
-    assert finding.message == "$.city: 3 is not of type 'string'"
+    assert finding.message == '$.city: breaks "type": "string"'
+
+
+@pytest.mark.parametrize(
+    ("schema", "message"),
+    [
+        ({"enum": ["a", "b"]}, '$.city: breaks "enum": ["a", "b"]'),
+        ({"enum": ["x" * 100]}, '$.city: breaks "enum": ["' + "x" * 77 + "…"),
+        (False, "$: holds a value that is not allowed"),
+    ],
+)
+def test_a_schema_failure_names_the_rule_and_not_the_value(schema: object, message: str) -> None:
+    tool = WEATHER.model_copy(update={"parameters": {"properties": {"city": schema}}})
+    contract = AgentContract(name="agent", tools=[tool])
+    check = evaluate(contract, tool_step("s1", "get_weather", {"city": "private"}))
+    assert [f.message for f in check.tool_usage_correctness.findings] == [message]
 
 
 def test_tool_correctness_skips_undeclared_tools_and_uncaptured_arguments() -> None:

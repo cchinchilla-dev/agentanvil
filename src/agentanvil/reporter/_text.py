@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable
 
-from agentanvil.core.contracts import AgentContract, PolicyCheck
+from agentanvil.core.contracts import PolicyCheck
+from agentanvil.core.run_record import RunRecord
+from agentanvil.evaluator._checks import searched_texts
 
 _MAX_TEXT = 300
 
@@ -27,15 +29,20 @@ def code(text: str) -> str:
     return f"{fence}{pad}{shown}{pad}{fence}"
 
 
-def hider(contract: AgentContract, matched: Iterable[str]) -> Callable[[str], str]:
-    """A function that hides, in a text, what the contract's patterns or ``matched`` find in it.
+def hider(record: RunRecord) -> Callable[[str], str]:
+    """A function that hides, in a text, what the contract's patterns catch in it or in the run.
 
-    A schema error or a judge's justification can quote the very text that a
-    rule caught, a card number or a key, and a report may end up in public.
+    A message or a judge's justification can quote the very text that a rule
+    caught, a card number or a key, and a report may end up in public. The quote
+    alone may not match, so every text caught in the run is hidden too.
     """
+    contract = record.contract
     rules = [p.pattern for p in contract.policies if p.check == PolicyCheck.RULE and p.pattern]
     patterns = [*rules, *contract.constraints.forbidden_patterns]
-    regexes = [re.compile(p) for p in (*patterns, *(_quoted(m) for m in matched if m.strip()))]
+    regexes = [re.compile(p) for p in patterns]
+    texts = [text for _, text in searched_texts(record)]
+    caught = {m.group() for regex in regexes for text in texts for m in regex.finditer(text)}
+    regexes += [re.compile(_quoted(text)) for text in sorted(caught) if text.strip()]
 
     def hide(text: str) -> str:
         spans = sorted(m.span() for regex in regexes for m in regex.finditer(text) if m.group())
@@ -57,10 +64,9 @@ def is_cut(matched: str) -> bool:
     return matched.endswith("…")
 
 
-def _quoted(matched: str) -> str:
-    """A pattern for ``matched`` with any spacing, up to the next space if it was cut."""
-    words = r"\s+".join(re.escape(word) for word in matched.removesuffix("…").split())
-    return words + r"\S*" if is_cut(matched) else words
+def _quoted(caught: str) -> str:
+    """A pattern for ``caught`` with any spacing between its words."""
+    return r"\s+".join(re.escape(word) for word in caught.split())
 
 
 def _merged(spans: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:

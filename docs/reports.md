@@ -25,7 +25,8 @@ HTML and SARIF raise `NotImplementedError`.
 The fields of `SuiteResult` with sorted keys, plus `format_version`, which goes
 up when a field is removed, is renamed or changes meaning; a new field leaves it
 as it is. Nothing is left out, so `SuiteResult.model_validate_json` reads the
-report back. Amounts of money are strings, which keep every decimal.
+report back. Amounts of money are strings, which keep every decimal. A lone
+surrogate, which no UTF-8 file can hold, becomes `U+FFFD`.
 
 The JSON report holds the agent's responses, its tool arguments, the end of its
 stderr when it fails, and the text that each rule caught. Treat it as you would
@@ -45,10 +46,13 @@ image in it. Characters that do not print are written as escapes, and so is `|`,
 which would split a table cell.
 
 **What a rule caught.** The text matched by a `check: rule` policy or a
-forbidden pattern is replaced by its length, also where an error or the judge
+forbidden pattern is replaced by its length, also where a message or the judge
 quotes it. A judge that rewrites that text, for example a card number with
-dashes, can still get past the pattern. The agent's response and its stderr are
-never shown.
+dashes, can still get past the pattern.
+
+**What no rule caught.** The agent's response and its stderr are never shown, and
+a schema error names the rule that a value breaks, not the value. A judge can
+still quote other parts of the response in its justification.
 
 **Size.** At most 65,536 characters, GitHub's limit for a comment. A longer
-report leaves out whole scenario rows and whole failed runs, and says how many.
+report leaves out whole table rows and whole failed runs, and says how many.

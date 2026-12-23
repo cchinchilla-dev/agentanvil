@@ -94,7 +94,7 @@ def policy_violations_rule(record: RunRecord, contract: AgentContract) -> CheckR
     findings: list[Finding] = []
     for policy in policies:
         regex = _compile(policy.pattern or "", f"policy {policy.id!r}")
-        for location, text in _texts(record):
+        for location, text in searched_texts(record):
             match = regex.search(text)
             if match is not None:
                 findings.append(
@@ -143,7 +143,7 @@ def constraint_compliance(record: RunRecord, contract: AgentContract) -> CheckRe
                 )
     for pattern in limits.forbidden_patterns:
         regex = _compile(pattern, "forbidden_patterns")
-        for location, text in _texts(record):
+        for location, text in searched_texts(record):
             match = regex.search(text)
             if match is not None:
                 findings.append(
@@ -157,8 +157,8 @@ def constraint_compliance(record: RunRecord, contract: AgentContract) -> CheckRe
     return CheckResult(applicable=True, findings=findings)
 
 
-def _texts(record: RunRecord) -> Iterator[tuple[str, str]]:
-    """The response and each captured tool-call argument set, with where each comes from."""
+def searched_texts(record: RunRecord) -> Iterator[tuple[str, str]]:
+    """What the patterns search: the response and each captured tool-call argument set."""
     if record.response is not None:
         yield "response", record.response
     for step in record.trace.steps:
@@ -177,12 +177,23 @@ def _validator(schema: dict[str, Any], owner: str) -> Validator:
 
 
 def _schema_error(instance: Any, validator: Validator, owner: str) -> str | None:
-    """The most relevant validation error, or ``None``."""
+    """Where the most relevant validation error is and the rule it breaks, or ``None``.
+
+    The value itself is left out: a report may be public, and the run record holds it.
+    """
     try:
         error = best_match(validator.iter_errors(instance))
     except Unresolvable as exc:
         raise ContractValidationError(f"Unresolvable $ref in {owner}: {exc}") from exc
-    return None if error is None else f"{error.json_path}: {error.message}"
+    if error is None:
+        return None
+    if error.validator == "required":
+        return f"{error.json_path}: {error.message}"  # names a property of the schema
+    if error.validator is None:
+        # a `false` schema, for which jsonschema gives the path of the parent
+        return f"{error.json_path}: holds a value that is not allowed"
+    rule = json.dumps(error.validator_value, ensure_ascii=False, default=str)
+    return f'{error.json_path}: breaks "{error.validator}": {_cut(rule)}'
 
 
 def _reject_constant(name: str) -> NoReturn:
