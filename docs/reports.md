@@ -46,13 +46,16 @@ image in it. Characters that do not print are written as escapes, and so is `|`,
 which would split a table cell.
 
 **What a rule caught.** The text matched by a `check: rule` policy or a
-forbidden pattern is replaced by its length, also where a message or the judge
-quotes it. A judge that rewrites that text, for example a card number with
-dashes, can still get past the pattern.
+forbidden pattern is replaced by its length. A judge or an error could quote that
+text in part or rewritten, so in a run where a rule caught something the report
+leaves out every judge justification and error message, and says so. The JSON
+report holds them.
 
 **What no rule caught.** The agent's response and its stderr are never shown, and
-a schema error names the rule that a value breaks, not the value. A judge can
-still quote other parts of the response in its justification.
+a schema error names the rule that a value breaks, not the value, with a `*` in
+place of any key that the schema does not name. A forbidden pattern is named by
+its position in the contract. In a run where no rule caught anything, a judge can
+still quote parts of the response in its justification.
 
 **Size.** At most 65,536 characters, GitHub's limit for a comment. A longer
 report leaves out whole table rows and whole failed runs, and says how many.

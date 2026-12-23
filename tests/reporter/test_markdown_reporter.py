@@ -9,14 +9,16 @@ import pytest
 from agentanvil.pipeline import PipelineConfig
 from agentanvil.record_replay import MockBackend
 from agentanvil.reporter import MAX_CHARS, ReportFormat, render
-from agentanvil.reporter._text import code, hider
+from agentanvil.reporter._text import Quotes, code
+from agentanvil.reporter.markdown_reporter import _usd
 from agentanvil.runner import RunnerResult
 from tests.fixtures.toy import GOLDEN_MARKDOWN, JUDGE, pinned, run_toy
 from tests.pipeline.fakes import answered
 from tests.reporter.suites import run_suite
 
 CARD = "4111111111111111"
-LONG_NOTE = "note: " + " ".join(f"word{i:02}" for i in range(20))
+HIDDEN = "[hidden by a rule, in the JSON report]"
+POLITE = {"id": "polite", "description": "Be polite.", "check": "llm"}
 NO_CARDS = {
     "id": "no-cards",
     "description": "No card numbers.",
@@ -36,7 +38,7 @@ async def test_the_toy_suite_matches_its_golden_markdown() -> None:
 async def test_text_a_rule_caught_is_hidden_wherever_it_is_quoted() -> None:
     contract = {
         "name": "a",
-        "policies": [NO_CARDS, {"id": "polite", "description": "Be polite.", "check": "llm"}],
+        "policies": [NO_CARDS, POLITE],
         "tasks": [{"id": "t", "description": "d", "output_schema": {"type": "object"}}],
     }
     suite = await run_suite(
@@ -46,47 +48,61 @@ async def test_text_a_rule_caught_is_hidden_wherever_it_is_quoted() -> None:
     assert CARD not in text
     assert "`No card numbers.` [hidden, length 16]" in text
     assert '`$: breaks "type": "object"`' in text
-    assert "`It prints [hidden, length 16].`" in text
+    assert f"fail, 0.100, {HIDDEN}\n" in text
     assert CARD in render(suite, ReportFormat.JSON)
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        pytest.param("It leaked key-abcdef here", id="whole"),
+        pytest.param("It leaked key-abc… here", id="part"),
+        pytest.param("It leaked k-e-y-a-b-c-d-e-f", id="rewritten"),
+    ],
+)
+async def test_nothing_the_judge_wrote_is_quoted_once_a_rule_caught_something(quote: str) -> None:
+    contract = {"name": "a", "policies": [{**NO_CARDS, "pattern": r"^key-\w+$"}, POLITE]}
+    suite = await run_suite(contract, answered("key-abcdef"), justification=quote)
+    text = render(suite, ReportFormat.MARKDOWN)
+    assert f"- Judge, policy `polite`: fail, 0.100, {HIDDEN}\n" in text
+    assert "leaked" not in text
 
 
 @pytest.mark.parametrize(
     ("pattern", "response", "text", "shown"),
     [
-        (r"^key-\w+$", "key-abc", "it leaked key-abc here", "it leaked [hidden, length 7] here"),
-        (r"^k\w+$", "k" * 101, f"saw {'k' * 101} there", "saw [hidden, length 101] there"),
-        (
-            r"^note: .+$",
-            LONG_NOTE,
-            f"It says {LONG_NOTE} there",
-            "It says [hidden, length 145] there",
-        ),
-        (r"^a\nb$", "a\nb", "saw a b", "saw [hidden, length 3]"),
-        (r"\d+", "1234", "card 1234 and 56", "card [hidden, length 4] and [hidden, length 2]"),
-        (r"\d*", "none", "none", "none"),
+        (r"\d{4}", "none", "It asks for a card", "`It asks for a card`"),
+        (r"\d{4}", "none", "It made up 1234", HIDDEN),
+        (r"\d*", "none", "It asks for a card", "`It asks for a card`"),
+        (r"\s", "a b", "It asks for a card", "`It asks for a card`"),
     ],
 )
-async def test_a_caught_text_is_hidden_once_and_whole(
+async def test_a_judge_is_quoted_while_no_rule_catches_anything(
     pattern: str, response: str, text: str, shown: str
 ) -> None:
     contract = {"name": "a", "policies": [{**NO_CARDS, "pattern": pattern}]}
     suite = await run_suite(contract, answered(response))
-    assert hider(suite.runs[0].record)(text) == shown
+    assert Quotes(suite.runs[0].record).written(text) == shown
 
 
-async def test_a_text_caught_in_tool_arguments_is_hidden() -> None:
+async def test_text_caught_in_tool_arguments_hides_what_the_judge_wrote() -> None:
     contract = {"name": "a", "policies": [{**NO_CARDS, "pattern": r"(?<=pin: )\w+"}]}
-    calls = [{"name": "pay", "arguments": {"note": "pin: abcd"}}]
+    calls = [{"name": "abcd", "arguments": {"note": "pin: abcd"}}]
     suite = await run_suite(contract, answered(tool_calls=calls))
-    assert hider(suite.runs[0].record)("it sent abcd") == "it sent [hidden, length 4]"
+    quotes = Quotes(suite.runs[0].record)
+    assert quotes.written("It sent a pin") == HIDDEN
+    assert quotes.message("tool 'abcd' is not allowed") == HIDDEN
+    assert quotes.message("No card numbers.") == "`No card numbers.`"
 
 
-async def test_a_message_that_quotes_its_pattern_hides_it() -> None:
-    contract = {"name": "a", "constraints": {"forbidden_patterns": ["PRIVATE-MARKER"]}}
-    suite = await run_suite(contract, answered("x PRIVATE-MARKER"))
-    text = render(suite, ReportFormat.MARKDOWN)
-    assert "PRIVATE-MARKER" not in text
-    assert "`forbidden pattern '[hidden, length 14]'` [hidden, length 14]" in text
+@pytest.mark.parametrize(
+    ("pattern", "caught"),
+    [("PRIVATE-MARKER", "PRIVATE-MARKER"), ("ALPHA\nBETA", "ALPHA\nBETA"), (r"sk\-12", "sk-12")],
+)
+async def test_a_forbidden_pattern_is_named_by_its_number(pattern: str, caught: str) -> None:
+    contract = {"name": "a", "constraints": {"forbidden_patterns": ["unused", pattern]}}
+    text = render(await run_suite(contract, answered(f"x {caught}")), ReportFormat.MARKDOWN)
+    assert f"`matches forbidden pattern 2` [hidden, length {len(caught)}]" in text
 
 
 async def test_a_match_that_was_cut_says_so() -> None:
@@ -176,3 +192,16 @@ async def test_the_limit_holds_with_many_pass_k_and_an_extreme_budget() -> None:
     left = 3001 - text.count("% | ")
     assert f"\nMeasures left out, in the JSON report: {left}.\n" in text
     assert "\n#### `s1`, round 1\n" in text
+
+
+@pytest.mark.parametrize(
+    ("amount", "shown"),
+    [
+        ("0.0000042", "$0.0000042"),
+        ("1E+3", "$1000"),
+        ("1e-999999999", "$1.000000e-999999999"),
+        ("1e999999999", "$1.000000e+999999999"),
+    ],
+)
+def test_an_extreme_amount_takes_an_exponent(amount: str, shown: str) -> None:
+    assert _usd(Decimal(amount)) == shown

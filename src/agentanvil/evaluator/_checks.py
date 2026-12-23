@@ -14,7 +14,7 @@ from collections.abc import Iterator
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, NoReturn
 
-from jsonschema import Draft202012Validator, SchemaError
+from jsonschema import Draft202012Validator, SchemaError, ValidationError
 from jsonschema.exceptions import best_match
 from jsonschema.validators import validator_for
 from referencing import Registry
@@ -141,7 +141,7 @@ def constraint_compliance(record: RunRecord, contract: AgentContract) -> CheckRe
                 findings.append(
                     Finding(ref="allowed_tools", location=step.step_id, message=message)
                 )
-    for pattern in limits.forbidden_patterns:
+    for number, pattern in enumerate(limits.forbidden_patterns, start=1):
         regex = _compile(pattern, "forbidden_patterns")
         for location, text in searched_texts(record):
             match = regex.search(text)
@@ -150,7 +150,7 @@ def constraint_compliance(record: RunRecord, contract: AgentContract) -> CheckRe
                     Finding(
                         ref="forbidden_patterns",
                         location=location,
-                        message=f"forbidden pattern {pattern!r}",
+                        message=f"matches forbidden pattern {number}",
                         matched=_cut(match.group()),
                     )
                 )
@@ -179,7 +179,8 @@ def _validator(schema: dict[str, Any], owner: str) -> Validator:
 def _schema_error(instance: Any, validator: Validator, owner: str) -> str | None:
     """Where the most relevant validation error is and the rule it breaks, or ``None``.
 
-    The value itself is left out: a report may be public, and the run record holds it.
+    The value itself is left out, and a key that the schema does not name is a ``*``
+    in the path: a report may be public, and the run record holds both.
     """
     try:
         error = best_match(validator.iter_errors(instance))
@@ -187,13 +188,26 @@ def _schema_error(instance: Any, validator: Validator, owner: str) -> str | None
         raise ContractValidationError(f"Unresolvable $ref in {owner}: {exc}") from exc
     if error is None:
         return None
+    named = set(_keys(validator.schema))
+    path = [p if isinstance(p, int) or p in named else "*" for p in error.absolute_path]
+    where = ValidationError("", path=path).json_path
     if error.validator == "required":
-        return f"{error.json_path}: {error.message}"  # names a property of the schema
+        return f"{where}: {error.message}"  # names a property of the schema
     if error.validator is None:
         # a `false` schema, for which jsonschema gives the path of the parent
-        return f"{error.json_path}: holds a value that is not allowed"
+        return f"{where}: holds a value that is not allowed"
     rule = json.dumps(error.validator_value, ensure_ascii=False, default=str)
-    return f'{error.json_path}: breaks "{error.validator}": {_cut(rule)}'
+    return f'{where}: breaks "{error.validator}": {_cut(rule)}'
+
+
+def _keys(node: Any) -> Iterator[str]:
+    """Every key in a JSON document, at any depth."""
+    if isinstance(node, dict):
+        yield from node
+        node = list(node.values())
+    if isinstance(node, list):
+        for item in node:
+            yield from _keys(item)
 
 
 def _reject_constant(name: str) -> NoReturn:

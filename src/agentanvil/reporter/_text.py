@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Iterator
 
 from agentanvil.core.contracts import PolicyCheck
 from agentanvil.core.run_record import RunRecord
 from agentanvil.evaluator._checks import searched_texts
 
 _MAX_TEXT = 300
+_HIDDEN = "[hidden by a rule, in the JSON report]"
 
 
 def code(text: str) -> str:
@@ -29,30 +30,32 @@ def code(text: str) -> str:
     return f"{fence}{pad}{shown}{pad}{fence}"
 
 
-def hider(record: RunRecord) -> Callable[[str], str]:
-    """A function that hides, in a text, what the contract's patterns catch in it or in the run.
+class Quotes:
+    """What a report may quote of a run without showing the text that a rule caught.
 
-    A message or a judge's justification can quote the very text that a rule
-    caught, a card number or a key, and a report may end up in public. The quote
-    alone may not match, so every text caught in the run is hidden too.
+    A judge or an error can quote a caught card number or key whole, in part or
+    rewritten, and a report may end up in public. So once a rule caught something in
+    the run, no justification and no error is quoted. Blank matches do not count.
     """
-    contract = record.contract
-    rules = [p.pattern for p in contract.policies if p.check == PolicyCheck.RULE and p.pattern]
-    patterns = [*rules, *contract.constraints.forbidden_patterns]
-    regexes = [re.compile(p) for p in patterns]
-    texts = [text for _, text in searched_texts(record)]
-    caught = {m.group() for regex in regexes for text in texts for m in regex.finditer(text)}
-    regexes += [re.compile(_quoted(text)) for text in sorted(caught) if text.strip()]
 
-    def hide(text: str) -> str:
-        spans = sorted(m.span() for regex in regexes for m in regex.finditer(text) if m.group())
-        out, end = [], 0
-        for start, stop in _merged(spans):
-            out += [text[end:start], hidden(stop - start)]
-            end = stop
-        return "".join([*out, text[end:]])
+    def __init__(self, record: RunRecord) -> None:
+        contract = record.contract
+        rules = [p.pattern for p in contract.policies if p.check == PolicyCheck.RULE and p.pattern]
+        self._regexes = [re.compile(p) for p in [*rules, *contract.constraints.forbidden_patterns]]
+        self._caught = {m for _, text in searched_texts(record) for m in self._matches(text)}
 
-    return hide
+    def written(self, text: str) -> str:
+        """A justification or an error, as code, unless a rule caught something."""
+        return _HIDDEN if self._caught else self.message(text)
+
+    def message(self, text: str) -> str:
+        """A finding's ``text``, as code, unless it holds something that a rule catches."""
+        held = any(self._matches(text)) or any(caught in text for caught in self._caught)
+        return _HIDDEN if held else code(text)
+
+    def _matches(self, text: str) -> Iterator[str]:
+        found = (m.group() for regex in self._regexes for m in regex.finditer(text))
+        return (caught for caught in found if caught.strip())
 
 
 def hidden(length: int, *, at_least: bool = False) -> str:
@@ -62,22 +65,6 @@ def hidden(length: int, *, at_least: bool = False) -> str:
 def is_cut(matched: str) -> bool:
     """Whether a finding holds only the start of the text its pattern matched."""
     return matched.endswith("…")
-
-
-def _quoted(caught: str) -> str:
-    """A pattern for ``caught`` with any spacing between its words."""
-    return r"\s+".join(re.escape(word) for word in caught.split())
-
-
-def _merged(spans: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
-    """Sorted ``spans`` with those that overlap joined into one."""
-    merged: list[tuple[int, int]] = []
-    for start, stop in spans:
-        if merged and start < merged[-1][1]:
-            merged[-1] = (merged[-1][0], max(stop, merged[-1][1]))
-        else:
-            merged.append((start, stop))
-    return merged
 
 
 def _escape(char: str) -> str:

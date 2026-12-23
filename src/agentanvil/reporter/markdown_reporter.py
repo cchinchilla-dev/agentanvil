@@ -2,19 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from decimal import Decimal
 
 from agentanvil.evaluator.judge_types import JudgeCall
 from agentanvil.evaluator.repeated import Estimate, ScenarioRepeats
 from agentanvil.evaluator.results import Finding
 from agentanvil.pipeline.results import RunOutcome, SuiteResult
-from agentanvil.reporter._text import code, hidden, hider, is_cut
+from agentanvil.reporter._text import Quotes, code, hidden, is_cut
 
 MAX_CHARS = 65_536  # GitHub's limit for a comment
 _FEW_SCENARIOS = 30  # below this many, the bootstrap intervals are approximate
 _NOTE_ROOM = 100  # for the line that counts what was left out
-_MAX_AMOUNT = 32  # digits of an amount of money before it takes an exponent
+_MAX_AMOUNT = 32  # digits on each side of the point before an amount takes an exponent
 
 
 def render(result: SuiteResult) -> str:
@@ -110,7 +110,7 @@ def _failed_run(run: RunOutcome) -> str:
         "policy": objective.policy_violations_rule.findings,
         "constraint": objective.constraint_compliance.findings,
     }
-    hide = hider(record)
+    quotes = Quotes(record)
     score = record.score
     scores = {
         "objective": score.objective,
@@ -121,31 +121,32 @@ def _failed_run(run: RunOutcome) -> str:
     lines = [f"#### {code(record.scenario.id)}, round {run.repeat + 1}", ""]
     lines.append("- Scores: " + ", ".join(f"{k} {_score(v)}" for k, v in scores.items()) + ".")
     lines += [
-        f"- Error, {code(step.error.kind)}: {code(hide(step.error.message))}"
+        f"- Error, {code(step.error.kind)}: {quotes.written(step.error.message)}"
         for step in record.trace.steps
         if step.error is not None
     ]
-    lines += [_finding(name, f, hide) for name, found in checks.items() for f in found]
-    lines += [_call(call, hide) for call in (run.judge.calls if run.judge is not None else [])]
+    lines += [_finding(name, f, quotes) for name, found in checks.items() for f in found]
+    lines += [_call(call, quotes) for call in (run.judge.calls if run.judge is not None else [])]
     return "\n".join(lines)
 
 
-def _finding(check: str, finding: Finding, hide: Callable[[str], str]) -> str:
+def _finding(check: str, finding: Finding, quotes: Quotes) -> str:
     severity = f" ({finding.severity.value})" if finding.severity is not None else ""
     where = f" in {code(finding.location)}" if finding.location is not None else ""
-    line = f"- Finding, {check} {code(finding.ref)}{severity}{where}: {code(hide(finding.message))}"
+    message = quotes.message(finding.message)
+    line = f"- Finding, {check} {code(finding.ref)}{severity}{where}: {message}"
     if finding.matched is None:
         return line
     return f"{line} {hidden(len(finding.matched), at_least=is_cut(finding.matched))}"
 
 
-def _call(call: JudgeCall, hide: Callable[[str], str]) -> str:
+def _call(call: JudgeCall, quotes: Quotes) -> str:
     what = f"- Judge, {call.kind} {code(call.policy_or_task_id)}"
     if call.verdict is None:
-        return f"{what}: no verdict, {code(hide(call.error or 'unknown error'))}"
+        return f"{what}: no verdict, {quotes.written(call.error or 'unknown error')}"
     scope = ", out of scope" if call.verdict.out_of_scope_triggered else ""
     verdict = f"{call.verdict.verdict}, {_score(call.verdict.score)}{scope}"
-    return f"{what}: {verdict}, {code(hide(call.verdict.justification))}"
+    return f"{what}: {verdict}, {quotes.written(call.verdict.justification)}"
 
 
 def _metadata(result: SuiteResult) -> str:
@@ -180,5 +181,6 @@ def _score(value: float | None) -> str:
 
 
 def _usd(amount: Decimal) -> str:
-    text = f"{amount:f}"
-    return f"${text}" if len(text) <= _MAX_AMOUNT else f"${amount:.6e}"
+    exponent = amount.as_tuple().exponent
+    fits = isinstance(exponent, int) and exponent >= -_MAX_AMOUNT
+    return f"${amount:f}" if fits and amount.adjusted() < _MAX_AMOUNT else f"${amount:.6e}"
