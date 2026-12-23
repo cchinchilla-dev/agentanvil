@@ -137,6 +137,7 @@ def run(
             backend = SingleJudge(DirectBackend(provider, key), model, seed=seed)
         boundary = None
         if record is not None:
+            _helpers.warn_cleartext(upstream)
             boundary = ProxyBoundary(record, mode="record", upstream=upstream, api_key=key)
         out_dir.mkdir(parents=True, exist_ok=True)
         result = anyio.run(
@@ -166,7 +167,7 @@ def replay(
         Path("agentanvil-replay"), file_okay=False, help="Where the reports go."
     ),
 ) -> None:
-    """Evaluate an agent again with the LLM answers of a recording, without the network.
+    """Evaluate an agent again with the LLM answers of a recording, without calling an LLM.
 
     The contract must be the recorded one; scenarios and settings come from the recording.
     Exits with 0 when it passes, 1 when it does not and 2 when it cannot be evaluated,

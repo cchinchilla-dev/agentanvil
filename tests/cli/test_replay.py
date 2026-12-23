@@ -50,6 +50,7 @@ def test_a_recorded_run_replays_to_the_same_report(
     recorded = invoke(*args, "--record", recording, "--out-dir", out)
     assert recorded.exit_code == 1, recorded.output
     assert "without the agent's LLM calls" not in recorded.stdout
+    assert "Warning: agent.test is reached over plain http" in recorded.stderr
     hosts = {url.split("/v1")[0] for url in upstream.urls}
     assert hosts == {"http://agent.test", "https://api.openai.com"}
 

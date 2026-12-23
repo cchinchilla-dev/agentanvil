@@ -100,7 +100,7 @@ export OPENAI_API_KEY=...   # the judge's key; also ANTHROPIC_API_KEY or GEMINI_
 agentanvil run agent.py --contract contract.yaml --scenarios scenarios.yaml \
   --judge openai:gpt-4.1-mini --repeats 3 --record recordings/first
 
-# again, with the recorded LLM answers: no network, no key, no cost
+# again, with the recorded LLM answers: no LLM calls, no key, no cost
 agentanvil replay recordings/first agent.py --contract contract.yaml
 ```
 
@@ -113,6 +113,7 @@ agentanvil replay recordings/first agent.py --contract contract.yaml
 - Without `--scenarios`, each input of the contract's tasks is a scenario.
 - A contract with `llm` policies, or tasks whose oracle is `llm` or `hybrid` (the default), needs `--judge`; `--no-judge` leaves those checks out.
 - `--record` sends the agent's OpenAI-compatible calls through the [transport proxy](docs/transport-proxy.md#driven-by-the-pipeline) to `--upstream` (`OPENAI_BASE_URL`, or OpenAI's API). Without it, the cost and `--budget` count only the judge. It needs an `openai` judge.
+- `replay` serves only the LLM calls that the recording holds; anything else the agent does, such as a web request, runs again.
 - `--budget` (10 USD) is checked between rounds, so the round under way always ends.
 
 ## Record and replay at the HTTP boundary (unreleased)

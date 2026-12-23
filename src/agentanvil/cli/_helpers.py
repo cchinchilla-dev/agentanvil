@@ -8,13 +8,14 @@ import shutil
 import sys
 from collections.abc import Iterator, Sequence
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import typer
 import yaml
 from pydantic import ValidationError
 
 from agentanvil.backends.direct import DirectBackend, ProviderName
-from agentanvil.backends.pricing import has_price
+from agentanvil.backends.pricing import cost_for, has_price
 from agentanvil.core.contracts import AgentContract, PolicyCheck
 from agentanvil.core.models import OracleType, Scenario
 from agentanvil.evaluator import SingleJudge
@@ -86,6 +87,26 @@ def check_price(model: str) -> None:
         raise BackendError(
             f"the judge model {model!r} has no price: add it to a pricing file and set"
             " AGENTANVIL_PRICING_FILE to its path"
+        )
+    try:
+        cost_for("", model, input_tokens=1, output_tokens=1)
+    except (KeyError, ArithmeticError) as exc:
+        raise BackendError(
+            f"the price of the judge model {model!r} needs a number for both input and output"
+        ) from exc
+
+
+def warn_cleartext(upstream: str) -> None:
+    """Warn when the agent's LLM calls would leave this machine unencrypted."""
+    try:
+        parts = urlsplit(upstream)
+    except ValueError:  # the boundary refuses it, with the reason
+        return
+    if parts.scheme == "http" and parts.hostname not in ("127.0.0.1", "localhost", "::1"):
+        typer.echo(
+            f"Warning: {parts.hostname} is reached over plain http: the agent's prompts and API"
+            " key travel unencrypted",
+            err=True,
         )
 
 

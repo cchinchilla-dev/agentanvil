@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner, Result
 
+from agentanvil.backends import pricing
 from agentanvil.backends.direct import DirectBackend
 from agentanvil.backends.retry import RetryPolicy
 from agentanvil.cli import _helpers
@@ -124,6 +125,37 @@ def test_run_refuses_what_it_cannot_evaluate(
     assert result.exit_code == 2
     assert message in " ".join(ANSI.sub("", result.stderr).replace("│", " ").split())
     assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("entry", ["{}", "{input: 0.1}", "{input: free, output: 0.1}"])
+def test_an_unusable_price_is_refused_before_any_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, entry: str
+) -> None:
+    table = tmp_path / "pricing.yaml"
+    table.write_text(f"my-model: {entry}", encoding="utf-8")
+    monkeypatch.setenv("AGENTANVIL_PRICING_FILE", str(table))
+    monkeypatch.setattr(pricing, "_TABLE", None)
+    result = run(tmp_path, "--judge", "openai:my-model")
+    assert result.exit_code == 2
+    assert "needs a number for both input and output" in result.stderr
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize(
+    ("upstream", "warns"),
+    [
+        ("http://models.test/v1", True),
+        ("https://models.test/v1", False),
+        ("http://localhost:8000/v1", False),
+        ("http://[::1]:8000/v1", False),
+        ("http://[::1", False),
+    ],
+)
+def test_a_cleartext_upstream_on_another_machine_warns(
+    capsys: pytest.CaptureFixture[str], upstream: str, warns: bool
+) -> None:
+    _helpers.warn_cleartext(upstream)
+    assert ("plain http" in capsys.readouterr().err) is warns
 
 
 def test_a_directory_without_a_main_module_is_refused(tmp_path: Path) -> None:

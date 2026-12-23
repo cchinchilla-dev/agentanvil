@@ -42,11 +42,11 @@ validate:
 
 run:
 	@test -n "$(AGENT)" || (echo "Usage: make run AGENT=path/to/agent CONTRACT=contract.yaml ARGS='--judge openai:gpt-4.1-mini'" && exit 1)
-	uv run agentanvil run $(AGENT) --contract $(CONTRACT) $(ARGS)
+	uv run agentanvil run "$(AGENT)" --contract "$(CONTRACT)" $(ARGS)
 
 replay:
 	@test -n "$(RECORDING)" || (echo "Usage: make replay RECORDING=dir AGENT=path/to/agent CONTRACT=contract.yaml" && exit 1)
-	uv run agentanvil replay $(RECORDING) $(AGENT) --contract $(CONTRACT)
+	uv run agentanvil replay "$(RECORDING)" "$(AGENT)" --contract "$(CONTRACT)"
 
 build:
 	uv build --wheel
