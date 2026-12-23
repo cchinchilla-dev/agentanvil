@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- Recording and replay of an agent's LLM calls (#13): `ProxyBoundary` puts the agent and the
+  judge behind the transport proxy, and a replay runs offline with the costs and latencies
+  recorded; `DirectBackend` gains `aclose()`, `base_url` and `env_proxies=False` (ignore
+  `HTTP(S)_PROXY`), `openai_usage` is public, and `anyio>=4.1` is required.
 - Evaluation pipeline (#13): `run_scenarios` takes each scenario and repeat through a runner, the
   objective checks and the judge to a verdict, with pass^k over the suite; the run timeout now
   defaults to max(2 × `max_latency_ms`, 60 s), and `Trace.duration_ms` holds the run's own latency.

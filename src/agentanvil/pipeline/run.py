@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import platform
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -14,7 +15,9 @@ from agentanvil.core.models import Scenario, ScoreBreakdown
 from agentanvil.core.run_record import RunMetadata, RunRecord
 from agentanvil.core.traces import Trace
 from agentanvil.evaluator import SingleJudge, evaluate_objective, summarize_repeats
+from agentanvil.evaluator.judge_types import JudgeResult
 from agentanvil.pipeline.config import PipelineConfig, contract_hash, default_timeout_ms, run_id
+from agentanvil.pipeline.llm_boundary import ProxyBoundary
 from agentanvil.pipeline.results import RunOutcome, SuiteResult
 from agentanvil.pipeline.scenarios import check_scenarios
 from agentanvil.pipeline.verdict import reaches, verdict
@@ -30,6 +33,7 @@ async def run_scenarios(
     judge: SingleJudge | None = None,
     config: PipelineConfig | None = None,
     env: dict[str, str] | None = None,
+    boundary: ProxyBoundary | None = None,
 ) -> SuiteResult:
     """Evaluate the agent at ``agent_path`` on ``scenarios``, round by round.
 
@@ -40,11 +44,19 @@ async def run_scenarios(
     the rounds done are dropped (pass^1 when none is left). Raises
     `ContractValidationError` when `check_scenarios` refuses the scenarios;
     errors of the judge's backend propagate.
+
+    With ``boundary``, an open `ProxyBoundary`, the agent's and the judge's
+    LLM calls go through the transport proxy and become ``llm_call`` steps:
+    recorded, or replayed with the costs and latencies of the recording. A
+    replay raises `RecordingError` for another suite and
+    `ReplayDivergenceError` for a call the recording does not match.
     """
     config = config or PipelineConfig()
     scenarios = check_scenarios(scenarios, source="the scenario set", contract=contract)
     suite_hash = contract_hash(contract)
     timeout_ms = config.timeout_ms or default_timeout_ms(contract)
+    if boundary is not None:
+        boundary.open_suite(suite_hash, config, scenarios, judge, timeout_ms=timeout_ms)
     runs: list[RunOutcome] = []
     spent = Decimal(0)
     stopped = False
@@ -64,6 +76,7 @@ async def run_scenarios(
                 config=config,
                 timeout_ms=timeout_ms,
                 env=env,
+                boundary=boundary,
             )
             runs.append(outcome)
             spent += _cost(outcome)
@@ -71,6 +84,8 @@ async def run_scenarios(
     ks = tuple(k for k in config.ks if k <= rounds) or (1,)
     verdicts = {s.id: [o.passed for o in runs if o.record.scenario.id == s.id] for s in scenarios}
     summary = summarize_repeats(verdicts, ks, seed=config.seed)
+    if boundary is not None:
+        boundary.close_suite()
     return SuiteResult(
         contract_hash=suite_hash,
         config=config,
@@ -94,28 +109,42 @@ async def _run_one(
     config: PipelineConfig,
     timeout_ms: int,
     env: dict[str, str] | None,
+    boundary: ProxyBoundary | None,
 ) -> RunOutcome:
     """One run: the agent's answer, its record, both layers and the verdict."""
     rid = run_id(suite_hash, scenario.id, config.seed, repeat)
     stdin = build_input(scenario, run_id=rid, seed=config.seed, repeat=repeat)
-    result = await runner.run(
-        agent_path=agent_path, scenario_json=stdin, timeout_ms=timeout_ms, env=env
-    )
+
+    async def agent(run_env: dict[str, str] | None) -> RunnerResult:
+        return await runner.run(
+            agent_path=agent_path, scenario_json=stdin, timeout_ms=timeout_ms, env=run_env
+        )
+
+    if boundary is None:
+        result = await agent(env)
+    else:
+        base = dict(os.environ) if env is None else env
+        async with boundary.agent(scenario.id, repeat) as sid:
+            result = await agent({**base, **boundary.agent_env(sid, base)})
     output = parse_output(result)
     duration_ms = result.elapsed_ms if output.duration_ms is None else output.duration_ms
+    steps = output.steps
+    errored = output.error is not None
+    if boundary is not None:
+        llm, duration_ms = boundary.agent_result(scenario.id, repeat, duration_ms, errored=errored)
+        steps = [s.model_copy(update={"timestamp_ns": i}) for i, s in enumerate([*llm, *steps])]
     record = RunRecord(
         run_id=rid,
         contract_hash=suite_hash,
         contract=contract,
         scenario=scenario,
-        trace=Trace(run_id=rid, steps=output.steps, duration_ms=duration_ms),
+        trace=Trace(run_id=rid, steps=steps, duration_ms=duration_ms),
         score=ScoreBreakdown(composite=0.0),
         metadata=_metadata(runner, judge, result, config.seed),
         response=output.response,
     )
     objective = evaluate_objective(record, contract)
-    errored = output.error is not None
-    judged = None if errored or judge is None else await judge.evaluate(record, contract)
+    judged = await _judged(judge, boundary, record, contract, repeat=repeat, errored=errored)
     score, passed = verdict(
         objective, judged, contract, threshold=config.threshold, errored=errored
     )
@@ -126,6 +155,26 @@ async def _run_one(
         repeat=repeat,
         passed=passed,
     )
+
+
+async def _judged(
+    judge: SingleJudge | None,
+    boundary: ProxyBoundary | None,
+    record: RunRecord,
+    contract: AgentContract,
+    *,
+    repeat: int,
+    errored: bool,
+) -> JudgeResult | None:
+    """The judge's result on one run; None without a judge or when the run errored."""
+    sid = record.scenario.id
+    if errored or judge is None:
+        if boundary is not None:
+            boundary.no_judge(sid, repeat)
+        return None
+    if boundary is None:
+        return await judge.evaluate(record, contract)
+    return await boundary.judge(sid, repeat, judge, record, contract)
 
 
 def _cost(outcome: RunOutcome) -> Decimal:

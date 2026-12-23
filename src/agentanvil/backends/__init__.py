@@ -10,6 +10,7 @@ implementation. Two of them reach a provider:
   ``agentanvil[agentloom]`` extra.
 """
 
+from agentanvil.backends._providers.openai import openai_usage
 from agentanvil.backends.base import LLMBackend
 from agentanvil.backends.types import (
     ContentBlock,
@@ -28,4 +29,5 @@ __all__ = [
     "ToolCall",
     "ToolDef",
     "Usage",
+    "openai_usage",
 ]

@@ -22,8 +22,11 @@ class OpenAIClient(ProviderClientBase):
 
     provider = "openai"
 
-    def __init__(self, *, api_key: str, base_url: str | None = None) -> None:
+    def __init__(
+        self, *, api_key: str, base_url: str | None = None, env_proxies: bool = True
+    ) -> None:
         super().__init__(
+            env_proxies=env_proxies,
             api_key=api_key,
             base_url=base_url or _DEFAULT_BASE_URL,
             default_base_url=_DEFAULT_BASE_URL,
@@ -146,7 +149,7 @@ class OpenAIClient(ProviderClientBase):
         return payload
 
 
-def openai_usage(usage: Mapping[str, Any] | None) -> Usage:
+def openai_usage(usage: Mapping[str, object] | None) -> Usage:
     """Map an OpenAI ``usage`` object to `Usage`.
 
     ``completion_tokens`` already counts the reasoning tokens that
@@ -154,15 +157,20 @@ def openai_usage(usage: Mapping[str, Any] | None) -> Usage:
     side keeps only the rest. A missing or ``null`` count is 0.
     """
     fields = usage or {}
-    completion = int(fields.get("completion_tokens") or 0)
-    reasoning = int((fields.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0)
-    cached = int((fields.get("prompt_tokens_details") or {}).get("cached_tokens") or 0)
+    completion = _count(fields, "completion_tokens")
+    reasoning = _count(fields.get("completion_tokens_details"), "reasoning_tokens")
+    cached = _count(fields.get("prompt_tokens_details"), "cached_tokens")
     return Usage(
-        input_tokens=int(fields.get("prompt_tokens") or 0),
+        input_tokens=_count(fields, "prompt_tokens"),
         output_tokens=max(0, completion - reasoning),
         reasoning_tokens=reasoning,
         cached_tokens=cached,
     )
+
+
+def _count(fields: object, key: str) -> int:
+    value = fields.get(key) if isinstance(fields, Mapping) else None
+    return int(value) if value and isinstance(value, int | float | str) else 0
 
 
 def _message_to_openai(message: Message) -> dict[str, Any]:

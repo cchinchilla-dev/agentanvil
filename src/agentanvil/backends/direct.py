@@ -26,7 +26,11 @@ ProviderName = Literal["openai", "anthropic", "google"]
 
 
 class DirectBackend(LLMBackend):
-    """Provider-direct backend. Dispatches to a thin httpx wrapper per vendor."""
+    """Provider-direct backend. Dispatches to a thin httpx wrapper per vendor.
+
+    ``env_proxies=False`` ignores the ``HTTP(S)_PROXY`` variables, for an
+    endpoint on this machine such as the transport proxy.
+    """
 
     name = "direct"
 
@@ -37,20 +41,36 @@ class DirectBackend(LLMBackend):
         *,
         base_url: str | None = None,
         retry: RetryPolicy | None = None,
+        env_proxies: bool = True,
     ) -> None:
         self.provider = provider
         self._retry = retry or RetryPolicy()
         self._client: ProviderClientBase
         if provider == "openai":
-            self._client = openai.OpenAIClient(api_key=api_key, base_url=base_url)
+            self._client = openai.OpenAIClient(
+                api_key=api_key, base_url=base_url, env_proxies=env_proxies
+            )
         elif provider == "anthropic":
-            self._client = anthropic.AnthropicClient(api_key=api_key, base_url=base_url)
+            self._client = anthropic.AnthropicClient(
+                api_key=api_key, base_url=base_url, env_proxies=env_proxies
+            )
         elif provider == "google":
-            self._client = google.GoogleClient(api_key=api_key, base_url=base_url)
+            self._client = google.GoogleClient(
+                api_key=api_key, base_url=base_url, env_proxies=env_proxies
+            )
         else:
             raise BackendError(
                 f"Unknown provider {provider!r}; expected one of ('openai', 'anthropic', 'google')"
             )
+
+    @property
+    def base_url(self) -> str:
+        """The provider endpoint this backend calls."""
+        return self._client.base_url
+
+    async def aclose(self) -> None:
+        """Close the provider's HTTP client; the backend takes no calls after it."""
+        await self._client.aclose()
 
     async def complete(
         self,
