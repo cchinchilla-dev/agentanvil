@@ -94,6 +94,8 @@
   that stops at the last chunk still leaves a recording (#22).
 
 ### Fixed
+- `SubprocessRunner` keeps the result of an agent that exits without reading its whole input,
+  instead of raising (#13).
 - `temperature` is optional (`None` by default) in `LLMBackend` and `SingleJudge`, and `DirectBackend`
   sends it only when set, so current Claude models no longer answer 400. A call that kept the old
   0.0 default now gets the model's own (pass `temperature=0.0` to keep it), and its recordings no
