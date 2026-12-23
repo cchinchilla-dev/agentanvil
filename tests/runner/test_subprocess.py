@@ -47,6 +47,32 @@ async def test_subprocess_runner_exit_code_propagated(runner: SubprocessRunner) 
     assert result.exit_code == 1
 
 
+@pytest.mark.parametrize(
+    ("code", "stdout", "exit_code"),
+    [
+        pytest.param("print('done')", "done\n", 0, id="answers"),
+        pytest.param("raise SystemExit(3)", "", 3, id="fails"),
+        pytest.param("import os; os.close(0); print('done')", "done\n", 0, id="closes"),
+    ],
+)
+async def test_an_agent_may_exit_without_reading_its_input(
+    runner: SubprocessRunner, tmp_path: Path, code: str, stdout: str, exit_code: int
+) -> None:
+    agent = tmp_path / "agent.py"
+    agent.write_text(code, encoding="utf-8")
+    more_than_a_pipe_holds = json.dumps({"input": "x" * 1_000_000})
+    result = await runner.run(
+        agent_path=agent, scenario_json=more_than_a_pipe_holds, timeout_ms=30_000
+    )
+    assert (result.stdout, result.exit_code, result.timed_out) == (stdout, exit_code, False)
+
+
+async def test_a_large_input_and_a_large_output_cross(runner: SubprocessRunner) -> None:
+    scenario = json.dumps({"scenario_id": "x" * 1_000_000})
+    result = await runner.run(agent_path=ECHO_AGENT, scenario_json=scenario, timeout_ms=30_000)
+    assert json.loads(result.stdout)["received"] == json.loads(scenario)
+
+
 async def test_subprocess_runner_env_propagated(runner: SubprocessRunner) -> None:
     scenario = json.dumps({"scenario_id": "envcheck"})
     result = await runner.run(
