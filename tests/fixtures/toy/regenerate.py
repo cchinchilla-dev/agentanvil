@@ -1,4 +1,4 @@
-"""Regenerate the toy's judge recording and golden report.
+"""Regenerate the toy's judge recording and golden reports.
 
 Run from the repository root after a change that alters them:
 ``uv run python -m tests.fixtures.toy.regenerate``. The judge is scripted: it
@@ -16,8 +16,9 @@ import anyio
 from agentanvil.backends.types import LLMResponse, Message, ToolCall, Usage
 from agentanvil.pipeline import GOLDEN, golden_text
 from agentanvil.record_replay import MockBackend, RecordingBackend
+from agentanvil.reporter import ReportFormat, render
 from tests.backends.mock_backend import FakeBackend
-from tests.fixtures.toy import JUDGE, ROOT, run_toy
+from tests.fixtures.toy import GOLDEN_MARKDOWN, JUDGE, ROOT, pinned, run_toy
 
 
 class ScriptedJudge(FakeBackend):
@@ -53,6 +54,7 @@ async def main() -> None:
     golden = ROOT / GOLDEN
     golden.parent.mkdir(exist_ok=True)
     golden.write_text(golden_text(suite.model_dump(mode="json")), encoding="utf-8")
+    GOLDEN_MARKDOWN.write_text(render(pinned(suite), ReportFormat.MARKDOWN), encoding="utf-8")
     print(json.dumps({"judge": str(JUDGE), "golden": str(golden), "passed": suite.passed}))
 
 

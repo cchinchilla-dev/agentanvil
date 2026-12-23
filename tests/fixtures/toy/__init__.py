@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent
 AGENT = ROOT / "agent.py"
 JUDGE = ROOT / "judge.json"
 JUDGE_MODEL = "toy-judge"
+GOLDEN_MARKDOWN = ROOT / "expected" / "report.md"
 CONFIG = PipelineConfig(repeats=2, ks=(1, 2))
 
 
@@ -32,3 +33,17 @@ async def run_toy(backend: LLMBackend) -> SuiteResult:
         judge=SingleJudge(backend, JUDGE_MODEL),
         config=CONFIG,
     )
+
+
+def pinned(suite: SuiteResult) -> SuiteResult:
+    """``suite`` with fixed values for when and where it ran, for a golden Markdown report."""
+    fixed = {
+        "timestamp_iso": "2026-01-01T00:00:00Z",
+        "agentanvil_version": "0.0.0",
+        "python_version": "3.12.0",
+        "platform": "linux-x86_64",
+    }
+    pinned = suite.model_copy(deep=True)
+    for run in pinned.runs:
+        run.record.metadata = run.record.metadata.model_copy(update=fixed)
+    return pinned

@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- Reports (#12): `reporter.render` writes a `SuiteResult` as JSON, complete and versioned, or as
+  Markdown for a pull request, within GitHub's comment limit and without the text a rule caught.
 - Recording and replay of an agent's LLM calls (#13): `ProxyBoundary` puts the agent and the
   judge behind the transport proxy, and a replay runs offline with the costs and latencies
   recorded; `DirectBackend` gains `aclose()`, `base_url` and `env_proxies=False` (ignore

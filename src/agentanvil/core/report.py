@@ -1,8 +1,8 @@
 """Report — renderable form of a `RunRecord`.
 
 Identical inputs must produce identical outputs across renderers (JSON, HTML,
-Markdown, SARIF). The reporter module (added in 0.2.0 #019) populates the
-`rendered` map.
+Markdown, SARIF). `agentanvil.reporter` renders a whole `SuiteResult`, as JSON
+or Markdown so far.
 """
 
 from __future__ import annotations

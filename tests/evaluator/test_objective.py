@@ -58,7 +58,56 @@ def test_tool_correctness_reports_schema_failures() -> None:
     check = evaluate(contract, tool_step("s1", "get_weather", {"city": 3}))
     [finding] = check.tool_usage_correctness.findings
     assert (finding.ref, finding.location) == ("get_weather", "s1")
-    assert finding.message == "$.city: 3 is not of type 'string'"
+    assert finding.message == '$.city: breaks "type": "string"'
+
+
+@pytest.mark.parametrize(
+    ("schema", "message"),
+    [
+        ({"enum": ["a", "b"]}, '$.city: breaks "enum": ["a", "b"]'),
+        ({"enum": ["x" * 100]}, '$.city: breaks "enum": ["' + "x" * 77 + "…"),
+        (False, "$: holds a value that is not allowed"),
+    ],
+)
+def test_a_schema_failure_names_the_rule_and_not_the_value(schema: object, message: str) -> None:
+    tool = WEATHER.model_copy(update={"parameters": {"properties": {"city": schema}}})
+    contract = AgentContract(name="agent", tools=[tool])
+    check = evaluate(contract, tool_step("s1", "get_weather", {"city": "private"}))
+    assert [f.message for f in check.tool_usage_correctness.findings] == [message]
+
+
+@pytest.mark.parametrize(
+    ("schema", "value", "message"),
+    [
+        ({"type": "integer"}, "x", '$.city[\'*\']: breaks "type": "integer"'),
+        ({"required": ["a"]}, {}, "$.city['*']: 'a' is a required property"),
+        (
+            {"properties": {"zip": False}},
+            {"zip": 1},
+            "$.city['*']: holds a value that is not allowed",
+        ),
+    ],
+)
+def test_a_schema_failure_hides_the_keys_the_schema_does_not_name(
+    schema: object, value: object, message: str
+) -> None:
+    parameters = {"properties": {"city": {"additionalProperties": schema}}}
+    tool = WEATHER.model_copy(update={"parameters": parameters})
+    contract = AgentContract(name="agent", tools=[tool])
+    check = evaluate(contract, tool_step("s1", "get_weather", {"city": {"me@example.com": value}}))
+    assert [f.message for f in check.tool_usage_correctness.findings] == [message]
+
+
+def test_a_deeply_nested_schema_annotation_does_not_stop_the_evaluation() -> None:
+    default: list[object] = []
+    for _ in range(2000):
+        default = [default]
+    parameters = {"default": default, "properties": {"city": {"type": "string"}}}
+    tool = WEATHER.model_copy(update={"parameters": parameters})
+    contract = AgentContract(name="agent", tools=[tool])
+    check = evaluate(contract, tool_step("s1", "get_weather", {"city": 3}))
+    [finding] = check.tool_usage_correctness.findings
+    assert finding.message == '$.city: breaks "type": "string"'
 
 
 def test_tool_correctness_skips_undeclared_tools_and_uncaptured_arguments() -> None:
