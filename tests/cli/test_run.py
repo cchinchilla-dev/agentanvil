@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,7 @@ print(json.dumps({"response": given["inputs"]["input"] + "!"}))
 """
 TASK = {"id": "greet", "description": "Greets.", "oracle": "rule", "inputs": ["hi", "hello"]}
 POLITE = {"id": "polite", "description": "Be polite.", "check": "llm"}
+ANSI = re.compile(r"\x1b\[[0-9;]*m")  # Typer forces colour on GitHub Actions
 
 
 @pytest.fixture(autouse=True)
@@ -120,7 +122,7 @@ def test_run_refuses_what_it_cannot_evaluate(
 ) -> None:
     result = run(tmp_path, *options, **contract)
     assert result.exit_code == 2
-    assert message in " ".join(result.stderr.replace("│", " ").split())
+    assert message in " ".join(ANSI.sub("", result.stderr).replace("│", " ").split())
     assert not (tmp_path / "out").exists()
 
 
