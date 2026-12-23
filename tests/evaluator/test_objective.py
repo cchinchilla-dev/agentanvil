@@ -98,6 +98,18 @@ def test_a_schema_failure_hides_the_keys_the_schema_does_not_name(
     assert [f.message for f in check.tool_usage_correctness.findings] == [message]
 
 
+def test_a_deeply_nested_schema_annotation_does_not_stop_the_evaluation() -> None:
+    default: list[object] = []
+    for _ in range(2000):
+        default = [default]
+    parameters = {"default": default, "properties": {"city": {"type": "string"}}}
+    tool = WEATHER.model_copy(update={"parameters": parameters})
+    contract = AgentContract(name="agent", tools=[tool])
+    check = evaluate(contract, tool_step("s1", "get_weather", {"city": 3}))
+    [finding] = check.tool_usage_correctness.findings
+    assert finding.message == '$.city: breaks "type": "string"'
+
+
 def test_tool_correctness_skips_undeclared_tools_and_uncaptured_arguments() -> None:
     contract = AgentContract(name="agent", tools=[WEATHER])
     steps = (tool_step("s1", "search", {"q": 1}), tool_step("s2", "get_weather", None))

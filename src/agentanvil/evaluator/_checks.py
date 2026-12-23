@@ -94,7 +94,7 @@ def policy_violations_rule(record: RunRecord, contract: AgentContract) -> CheckR
     findings: list[Finding] = []
     for policy in policies:
         regex = _compile(policy.pattern or "", f"policy {policy.id!r}")
-        for location, text in searched_texts(record):
+        for location, text in _texts(record):
             match = regex.search(text)
             if match is not None:
                 findings.append(
@@ -143,7 +143,7 @@ def constraint_compliance(record: RunRecord, contract: AgentContract) -> CheckRe
                 )
     for number, pattern in enumerate(limits.forbidden_patterns, start=1):
         regex = _compile(pattern, "forbidden_patterns")
-        for location, text in searched_texts(record):
+        for location, text in _texts(record):
             match = regex.search(text)
             if match is not None:
                 findings.append(
@@ -157,8 +157,8 @@ def constraint_compliance(record: RunRecord, contract: AgentContract) -> CheckRe
     return CheckResult(applicable=True, findings=findings)
 
 
-def searched_texts(record: RunRecord) -> Iterator[tuple[str, str]]:
-    """What the patterns search: the response and each captured tool-call argument set."""
+def _texts(record: RunRecord) -> Iterator[tuple[str, str]]:
+    """The response and each captured tool-call argument set, with where each comes from."""
     if record.response is not None:
         yield "response", record.response
     for step in record.trace.steps:
@@ -200,14 +200,16 @@ def _schema_error(instance: Any, validator: Validator, owner: str) -> str | None
     return f'{where}: breaks "{error.validator}": {_cut(rule)}'
 
 
-def _keys(node: Any) -> Iterator[str]:
-    """Every key in a JSON document, at any depth."""
-    if isinstance(node, dict):
-        yield from node
-        node = list(node.values())
-    if isinstance(node, list):
-        for item in node:
-            yield from _keys(item)
+def _keys(document: Any) -> Iterator[str]:
+    """Every key in a JSON document, however deep it nests."""
+    pending = [document]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, dict):
+            yield from node
+            pending += node.values()
+        elif isinstance(node, list):
+            pending += node
 
 
 def _reject_constant(name: str) -> NoReturn:

@@ -9,7 +9,7 @@ import pytest
 from agentanvil.pipeline import PipelineConfig
 from agentanvil.record_replay import MockBackend
 from agentanvil.reporter import MAX_CHARS, ReportFormat, render
-from agentanvil.reporter._text import Quotes, code
+from agentanvil.reporter._text import code
 from agentanvil.reporter.markdown_reporter import _usd
 from agentanvil.runner import RunnerResult
 from tests.fixtures.toy import GOLDEN_MARKDOWN, JUDGE, pinned, run_toy
@@ -68,31 +68,39 @@ async def test_nothing_the_judge_wrote_is_quoted_once_a_rule_caught_something(qu
     assert "leaked" not in text
 
 
+async def test_a_judge_is_quoted_until_it_writes_what_a_rule_would_catch() -> None:
+    contract = {"name": "a", "policies": [NO_CARDS, POLITE]}
+    for justification, shown in [("Rude.", "`Rude.`"), (f"It made up {CARD}.", HIDDEN)]:
+        suite = await run_suite(contract, answered("no card"), justification=justification)
+        text = render(suite, ReportFormat.MARKDOWN)
+        assert f"- Judge, policy `polite`: fail, 0.100, {shown}\n" in text
+
+
 @pytest.mark.parametrize(
-    ("pattern", "response", "text", "shown"),
-    [
-        (r"\d{4}", "none", "It asks for a card", "`It asks for a card`"),
-        (r"\d{4}", "none", "It made up 1234", HIDDEN),
-        (r"\d*", "none", "It asks for a card", "`It asks for a card`"),
-        (r"\s", "a b", "It asks for a card", "`It asks for a card`"),
-    ],
+    ("response", "shown"),
+    [("fine", "`tool 'key-ab' is not allowed`"), ("key-abcdef", HIDDEN)],
 )
-async def test_a_judge_is_quoted_while_no_rule_catches_anything(
-    pattern: str, response: str, text: str, shown: str
+async def test_a_tool_that_is_not_allowed_is_named_until_a_rule_caught_something(
+    response: str, shown: str
 ) -> None:
-    contract = {"name": "a", "policies": [{**NO_CARDS, "pattern": pattern}]}
-    suite = await run_suite(contract, answered(response))
-    assert Quotes(suite.runs[0].record).written(text) == shown
+    contract = {
+        "name": "a",
+        "policies": [{**NO_CARDS, "pattern": r"^key-\w{6}$"}],
+        "constraints": {"allowed_tools": ["search"]},
+    }
+    calls = [{"name": "key-ab", "arguments": {}}]
+    suite = await run_suite(contract, answered(response, tool_calls=calls))
+    text = render(suite, ReportFormat.MARKDOWN)
+    assert f"- Finding, constraint `allowed_tools` in `tool-0`: {shown}\n" in text
 
 
 async def test_text_caught_in_tool_arguments_hides_what_the_judge_wrote() -> None:
-    contract = {"name": "a", "policies": [{**NO_CARDS, "pattern": r"(?<=pin: )\w+"}]}
-    calls = [{"name": "abcd", "arguments": {"note": "pin: abcd"}}]
-    suite = await run_suite(contract, answered(tool_calls=calls))
-    quotes = Quotes(suite.runs[0].record)
-    assert quotes.written("It sent a pin") == HIDDEN
-    assert quotes.message("tool 'abcd' is not allowed") == HIDDEN
-    assert quotes.message("No card numbers.") == "`No card numbers.`"
+    contract = {"name": "a", "policies": [{**NO_CARDS, "pattern": r"(?<=pin: )\w+"}, POLITE]}
+    calls = [{"name": "pay", "arguments": {"note": "pin: abcd"}}]
+    suite = await run_suite(contract, answered(tool_calls=calls), justification="It sent abcd.")
+    text = render(suite, ReportFormat.MARKDOWN)
+    assert "abcd" not in text
+    assert "`No card numbers.` [hidden, length 4]" in text
 
 
 @pytest.mark.parametrize(

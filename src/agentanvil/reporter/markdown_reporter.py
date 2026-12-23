@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from decimal import Decimal
 
 from agentanvil.evaluator.judge_types import JudgeCall
 from agentanvil.evaluator.repeated import Estimate, ScenarioRepeats
 from agentanvil.evaluator.results import Finding
 from agentanvil.pipeline.results import RunOutcome, SuiteResult
-from agentanvil.reporter._text import Quotes, code, hidden, is_cut
+from agentanvil.reporter._text import code, hidden, is_cut, quoter
 
 MAX_CHARS = 65_536  # GitHub's limit for a comment
 _FEW_SCENARIOS = 30  # below this many, the bootstrap intervals are approximate
@@ -110,7 +110,8 @@ def _failed_run(run: RunOutcome) -> str:
         "policy": objective.policy_violations_rule.findings,
         "constraint": objective.constraint_compliance.findings,
     }
-    quotes = Quotes(record)
+    caught = any(f.matched is not None for found in checks.values() for f in found)
+    quote = quoter(record.contract, caught=caught)
     score = record.score
     scores = {
         "objective": score.objective,
@@ -121,32 +122,34 @@ def _failed_run(run: RunOutcome) -> str:
     lines = [f"#### {code(record.scenario.id)}, round {run.repeat + 1}", ""]
     lines.append("- Scores: " + ", ".join(f"{k} {_score(v)}" for k, v in scores.items()) + ".")
     lines += [
-        f"- Error, {code(step.error.kind)}: {quotes.written(step.error.message)}"
+        f"- Error, {code(step.error.kind)}: {quote(step.error.message)}"
         for step in record.trace.steps
         if step.error is not None
     ]
-    lines += [_finding(name, f, quotes) for name, found in checks.items() for f in found]
-    lines += [_call(call, quotes) for call in (run.judge.calls if run.judge is not None else [])]
+    lines += [_finding(name, f, quote) for name, found in checks.items() for f in found]
+    lines += [_call(call, quote) for call in (run.judge.calls if run.judge is not None else [])]
     return "\n".join(lines)
 
 
-def _finding(check: str, finding: Finding, quotes: Quotes) -> str:
+def _finding(check: str, finding: Finding, quote: Callable[[str], str]) -> str:
     severity = f" ({finding.severity.value})" if finding.severity is not None else ""
     where = f" in {code(finding.location)}" if finding.location is not None else ""
-    message = quotes.message(finding.message)
+    # the name of a tool that is not allowed is the agent's; any other message is the contract's
+    show = quote if (check, finding.ref) == ("constraint", "allowed_tools") else code
+    message = show(finding.message)
     line = f"- Finding, {check} {code(finding.ref)}{severity}{where}: {message}"
     if finding.matched is None:
         return line
     return f"{line} {hidden(len(finding.matched), at_least=is_cut(finding.matched))}"
 
 
-def _call(call: JudgeCall, quotes: Quotes) -> str:
+def _call(call: JudgeCall, quote: Callable[[str], str]) -> str:
     what = f"- Judge, {call.kind} {code(call.policy_or_task_id)}"
     if call.verdict is None:
-        return f"{what}: no verdict, {quotes.written(call.error or 'unknown error')}"
+        return f"{what}: no verdict, {quote(call.error or 'unknown error')}"
     scope = ", out of scope" if call.verdict.out_of_scope_triggered else ""
     verdict = f"{call.verdict.verdict}, {_score(call.verdict.score)}{scope}"
-    return f"{what}: {verdict}, {quotes.written(call.verdict.justification)}"
+    return f"{what}: {verdict}, {quote(call.verdict.justification)}"
 
 
 def _metadata(result: SuiteResult) -> str:

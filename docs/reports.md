@@ -48,8 +48,11 @@ which would split a table cell.
 **What a rule caught.** The text matched by a `check: rule` policy or a
 forbidden pattern is replaced by its length. A judge or an error could quote that
 text in part or rewritten, so in a run where a rule caught something the report
-leaves out every judge justification and error message, and says so. The JSON
-report holds them.
+leaves out every judge justification, every error message and the name of any tool
+that is not allowed, and says so. The JSON report holds them.
+
+**What the contract says.** Its descriptions, tool names and schema rules are
+shown as they are, so keep real secrets out of them.
 
 **What no rule caught.** The agent's response and its stderr are never shown, and
 a schema error names the rule that a value breaks, not the value, with a `*` in
