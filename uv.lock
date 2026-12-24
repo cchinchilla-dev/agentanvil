@@ -26,6 +26,7 @@ source = { editable = "." }
 dependencies = [
     { name = "anyio" },
     { name = "httpx" },
+    { name = "jinja2" },
     { name = "jsonschema" },
     { name = "pydantic" },
     { name = "pyyaml" },
@@ -100,6 +101,7 @@ requires-dist = [
     { name = "detect-secrets", marker = "extra == 'security'", specifier = ">=1.5" },
     { name = "docker", marker = "extra == 'docker'", specifier = ">=7.0" },
     { name = "httpx", specifier = ">=0.25" },
+    { name = "jinja2", specifier = ">=3.1" },
     { name = "jsonschema", specifier = ">=4.18" },
     { name = "krippendorff", marker = "extra == 'stats'", specifier = ">=0.6" },
     { name = "networkx", marker = "extra == 'viz'", specifier = ">=3.0" },

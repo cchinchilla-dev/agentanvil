@@ -16,6 +16,7 @@ AGENT = ROOT / "agent.py"
 JUDGE = ROOT / "judge.json"
 JUDGE_MODEL = "toy-judge"
 GOLDEN_MARKDOWN = ROOT / "expected" / "report.md"
+GOLDEN_HTML = ROOT / "expected" / "report.html"
 CONFIG = PipelineConfig(repeats=2, ks=(1, 2))
 
 
@@ -36,7 +37,7 @@ async def run_toy(backend: LLMBackend) -> SuiteResult:
 
 
 def pinned(suite: SuiteResult) -> SuiteResult:
-    """``suite`` with fixed values for when and where it ran, for a golden Markdown report."""
+    """``suite`` with fixed values for when and where it ran, for the golden readable reports."""
     fixed = {
         "timestamp_iso": "2026-01-01T00:00:00Z",
         "agentanvil_version": "0.0.0",

@@ -137,9 +137,16 @@ async def evaluate(
             await judge.backend.aclose()
 
 
+REPORTS = (
+    ("report.json", ReportFormat.JSON),
+    ("report.md", ReportFormat.MARKDOWN),
+    ("report.html", ReportFormat.HTML),
+)
+
+
 def finish(result: SuiteResult, out_dir: Path, *, judged: bool, agent_cost: bool) -> None:
     """Write the reports, print a summary and exit with 1 when the suite does not pass."""
-    for name, fmt in (("report.json", ReportFormat.JSON), ("report.md", ReportFormat.MARKDOWN)):
+    for name, fmt in REPORTS:
         (out_dir / name).write_text(render(result, fmt), encoding="utf-8")
     name = result.runs[0].record.contract.name
     rate, threshold = result.summary.pass_rate.value, result.config.threshold

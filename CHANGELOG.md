@@ -4,9 +4,10 @@
 
 ### Added
 - `agentanvil run` and `agentanvil replay` (#13): evaluate an agent from the terminal, or again
-  offline from a recording, with JSON and Markdown reports and exit code 0, 1 or 2.
-- Reports (#12): `reporter.render` writes a `SuiteResult` as JSON, complete and versioned, or as
-  Markdown for a pull request, within GitHub's comment limit and without the text a rule caught.
+  offline from a recording, with JSON, Markdown and HTML reports and exit code 0, 1 or 2.
+- Reports (#12): `reporter.render` writes a `SuiteResult` as JSON, complete and versioned, as
+  Markdown for a pull request, within GitHub's comment limit, or as one HTML file with each failed
+  run's trace; the readable two leave out the text a rule caught. `jinja2>=3.1` is required.
 - Recording and replay of an agent's LLM calls (#13): `ProxyBoundary` puts the agent and the
   judge behind the transport proxy, and a replay runs offline with the costs and latencies
   recorded; `DirectBackend` gains `aclose()`, `base_url` and `env_proxies=False` (ignore

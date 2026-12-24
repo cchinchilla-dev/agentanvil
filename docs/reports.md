@@ -1,4 +1,4 @@
-# Reports — an evaluation as JSON or Markdown
+# Reports — an evaluation as JSON, Markdown or HTML
 
 `agentanvil.reporter.render` turns the `SuiteResult` that `run_scenarios`
 returns into the text of a report. The same result always gives the same text:
@@ -11,15 +11,17 @@ from agentanvil.reporter import ReportFormat, render
 
 Path("report.json").write_text(render(suite, ReportFormat.JSON), encoding="utf-8")
 Path("report.md").write_text(render(suite, ReportFormat.MARKDOWN), encoding="utf-8")
+Path("report.html").write_text(render(suite, ReportFormat.HTML), encoding="utf-8")
 ```
 
 | Format | For | Holds |
 |---|---|---|
 | `ReportFormat.JSON` | CI and other tools | The whole result |
 | `ReportFormat.MARKDOWN` | A pull request or an issue | The verdict, its figures and the detail of the failed runs |
+| `ReportFormat.HTML` | Reading in a browser | What the Markdown holds, plus each failed run's trace |
 
-`agentanvil run` and `agentanvil replay` write both, as `report.json` and
-`report.md`. HTML and SARIF raise `NotImplementedError`.
+`agentanvil run` and `agentanvil replay` write all three, as `report.json`,
+`report.md` and `report.html`. SARIF raises `NotImplementedError`.
 
 ## JSON
 
@@ -63,3 +65,26 @@ still quote parts of the response in its justification.
 
 **Size.** At most 65,536 characters, GitHub's limit for a comment. A longer
 report leaves out whole table rows and whole failed runs, and says how many.
+
+## HTML
+
+One file to open in a browser, with no script and nothing loaded from elsewhere.
+It follows the light or dark setting of the system.
+
+- What the Markdown report holds, with a bar for each measure and its interval.
+- For each failed run, its trace in a folded table: what each step did, how long
+  it took, what it cost and the tokens it used.
+
+**Untrusted text.** Every value is escaped, so nothing an agent or a judge wrote
+becomes markup. Text is not cut, and characters that do not print are written as
+escapes.
+
+**What a rule caught.** The same rules as in Markdown: the matched text is
+replaced by its length, and a run where a rule caught something leaves out every
+judge justification, every error message and the name of any tool that is not
+allowed. In such a run the trace also leaves out what came from the agent or a
+provider: tool, model and agent names, state keys and finish reasons. A tool the
+contract declares is still named in its findings, as contract text. The agent's
+response and stderr are never shown.
+
+**Size.** No limit: every failed run is in it.
