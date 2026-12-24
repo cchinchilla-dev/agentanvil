@@ -93,7 +93,7 @@ Network errors and transient statuses (408, 429, 5xx, Anthropic's 529) are retri
 
 ## Evaluate an agent (unreleased)
 
-`agentanvil run` runs an agent on each scenario, checks every run against the contract and writes `report.json` and `report.md` to `agentanvil-results`. The agent is a Python file, or a directory with a `__main__.py`, that follows the [runner protocol](docs/runner-protocol.md).
+`agentanvil run` runs an agent on each scenario, checks every run against the contract and writes `report.json`, `report.md` and `report.html` to `agentanvil-results`. The agent is a Python file, or a directory with a `__main__.py`, that follows the [runner protocol](docs/runner-protocol.md).
 
 ```bash
 export OPENAI_API_KEY=...   # the judge's key; also ANTHROPIC_API_KEY or GEMINI_API_KEY
@@ -151,8 +151,8 @@ AgentAnvil
 │                    pipeline: scenarios × repeats → runner → both layers → verdict     unreleased
 │                    `agentanvil run` and `agentanvil replay`                           unreleased
 │                    LLM-judge panel; human (active sampling)                           planned
-└── Reporter       — JSON and Markdown reports                                          unreleased
-                     HTML report (#12); CI quality gate                                 planned
+└── Reporter       — JSON, Markdown and HTML reports                                    unreleased
+                     CI quality gate                                                    planned
 ```
 
 ## Ecosystem

@@ -9,8 +9,7 @@ import pytest
 from agentanvil.pipeline import PipelineConfig
 from agentanvil.record_replay import MockBackend
 from agentanvil.reporter import MAX_CHARS, ReportFormat, render
-from agentanvil.reporter._text import code
-from agentanvil.reporter.markdown_reporter import _usd
+from agentanvil.reporter._text import code, usd
 from agentanvil.runner import RunnerResult
 from tests.fixtures.toy import GOLDEN_MARKDOWN, JUDGE, pinned, run_toy
 from tests.pipeline.fakes import answered
@@ -212,4 +211,4 @@ async def test_the_limit_holds_with_many_pass_k_and_an_extreme_budget() -> None:
     ],
 )
 def test_an_extreme_amount_takes_an_exponent(amount: str, shown: str) -> None:
-    assert _usd(Decimal(amount)) == shown
+    assert usd(Decimal(amount)) == shown

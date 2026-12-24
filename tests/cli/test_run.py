@@ -50,7 +50,7 @@ def read(tmp_path: Path) -> SuiteResult:
     return SuiteResult.model_validate_json(text)
 
 
-def test_run_writes_both_reports_and_exits_with_0_when_it_passes(tmp_path: Path) -> None:
+def test_run_writes_its_reports_and_exits_with_0_when_it_passes(tmp_path: Path) -> None:
     result = run(tmp_path, "--repeats", "3", "--seed", "7")
     assert result.exit_code == 0, result.output
     assert "greeter passed: pass rate 100.0%, threshold 85.0%" in result.stdout
@@ -60,6 +60,8 @@ def test_run_writes_both_reports_and_exits_with_0_when_it_passes(tmp_path: Path)
     assert (suite.config.seed, suite.config.repeats, suite.config.ks) == (7, 3, (1, 3))
     markdown = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
     assert markdown.startswith("## Evaluation passed: `greeter`")
+    html = (tmp_path / "out" / "report.html").read_text(encoding="utf-8")
+    assert "<title>Evaluation passed: greeter</title>" in html
 
 
 def test_run_exits_with_1_when_the_agent_does_not_pass(tmp_path: Path) -> None:

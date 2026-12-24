@@ -18,7 +18,7 @@ from agentanvil.pipeline import GOLDEN, golden_text
 from agentanvil.record_replay import MockBackend, RecordingBackend
 from agentanvil.reporter import ReportFormat, render
 from tests.backends.mock_backend import FakeBackend
-from tests.fixtures.toy import GOLDEN_MARKDOWN, JUDGE, ROOT, pinned, run_toy
+from tests.fixtures.toy import GOLDEN_HTML, GOLDEN_MARKDOWN, JUDGE, ROOT, pinned, run_toy
 
 
 class ScriptedJudge(FakeBackend):
@@ -55,6 +55,7 @@ async def main() -> None:
     golden.parent.mkdir(exist_ok=True)
     golden.write_text(golden_text(suite.model_dump(mode="json")), encoding="utf-8")
     GOLDEN_MARKDOWN.write_text(render(pinned(suite), ReportFormat.MARKDOWN), encoding="utf-8")
+    GOLDEN_HTML.write_text(render(pinned(suite), ReportFormat.HTML), encoding="utf-8")
     print(json.dumps({"judge": str(JUDGE), "golden": str(golden), "passed": suite.passed}))
 
 

@@ -48,11 +48,11 @@ Implemented (0.1.x):
 - `runner/protocol.py` — the runner protocol in code: `build_input` writes a scenario as the agent's stdin; `parse_output` reads its stdout into an `AgentOutput` (response, tool-call steps, duration) or an error step
 - `evaluator/` — objective layer: `evaluate_objective` measures a `RunRecord` and checks it against the contract (`_checks.py`); result models in `results.py`; LLM-judge layer: `SingleJudge` (`llm_judge.py`, rubrics in `_rubrics.py`, verdict models in `judge_types.py`); `repeated.py` summarises repeated runs (pass rate, pass^k, flaky scenarios)
 - `pipeline/` — `run_scenarios` takes each scenario and repeat through a `Runner`, both evaluation layers and `verdict` (`verdict.py`) to a `RunOutcome`, with pass^k over the suite in a `SuiteResult` (`results.py`); settings, contract hash and run ids in `config.py`; scenario sets in `scenarios.py`; golden-report normalisation in `compare.py`; `ProxyBoundary` (`llm_boundary.py`, judge sessions in `judge_sessions.py`, the proxy and its sessions in `proxy_sessions.py`, manifest and costs in `recording.py`) records or replays the agent's and the judge's LLM calls through the transport proxy
-- `reporter/` — `render` writes a `SuiteResult` as JSON (`json_reporter.py`) or Markdown (`markdown_reporter.py`; untrusted text goes through `_text.py`); see [docs/reports.md](docs/reports.md)
+- `reporter/` — `render` writes a `SuiteResult` as JSON (`json_reporter.py`), Markdown (`markdown_reporter.py`) or HTML (`html_reporter.py`, Jinja2 template in `templates/`); what the readable two share, untrusted text included, is in `_text.py`; see [docs/reports.md](docs/reports.md)
 - `exceptions.py` — `AgentAnvilError` hierarchy
 - `cli/main.py` — Typer CLI (`version`, `validate`, `run`, `replay`, `proxy`); what `run` and `replay` share is in `cli/_helpers.py`
 
-Planned (0.2.0, roadmap #18): analyzer (#5), generator (#6), `DockerRunner` (#7), HTML report (#12). K8sRunner comes later.
+Planned (0.2.0, roadmap #18): analyzer (#5), generator (#6), `DockerRunner` (#7). K8sRunner comes later.
 
 ## Observability contract
 
