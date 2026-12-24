@@ -219,7 +219,7 @@ def _step(step: Step, shown: Callable[[str], str]) -> _Step:
         tokens = f"{call.prompt_tokens} in, {call.output_tokens} out"
         if call.reasoning_tokens:
             tokens += f", {call.reasoning_tokens} reasoning"
-        result = plain(call.finish_reason)
+        result = shown(call.finish_reason)
     elif step.tool_call is not None:
         tool = step.tool_call
         kind, name, result = "Tool call", shown(tool.tool_name), "ok" if tool.success else "failed"

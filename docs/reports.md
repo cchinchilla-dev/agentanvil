@@ -80,8 +80,11 @@ becomes markup. Text is not cut, and characters that do not print are written as
 escapes.
 
 **What a rule caught.** The same rules as in Markdown: the matched text is
-replaced by its length, a run where a rule caught something leaves out every
-judge justification, error message and agent-supplied name (tools, models,
-agents), and the agent's response and stderr are never shown.
+replaced by its length, and a run where a rule caught something leaves out every
+judge justification, every error message and the name of any tool that is not
+allowed. In such a run the trace also leaves out what came from the agent or a
+provider: tool, model and agent names, state keys and finish reasons. A tool the
+contract declares is still named in its findings, as contract text. The agent's
+response and stderr are never shown.
 
 **Size.** No limit: every failed run is in it.

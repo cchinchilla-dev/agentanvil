@@ -189,3 +189,17 @@ def test_plain_writes_what_does_not_print_as_escapes(text: str, shown: str) -> N
 def test_the_template_ships_inside_the_package() -> None:
     template = files("agentanvil.reporter") / "templates" / "report.html.j2"
     assert template.is_file()
+
+
+async def test_a_finish_reason_holding_what_a_rule_catches_is_hidden() -> None:
+    suite = await run_suite(
+        {"name": "a", "policies": [NO_CARDS, POLITE]}, answered("ok"), justification="Rude."
+    )
+    llm = steps()[0].llm_call
+    assert llm is not None
+    leaky = llm.model_copy(update={"finish_reason": f"stop {CARD}"})
+    suite.runs[0].record.trace.steps = [
+        Step(step_id="a", type="llm_call", timestamp_ns=0, llm_call=leaky)
+    ]
+    text = render(suite, ReportFormat.HTML)
+    assert CARD not in text
