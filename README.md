@@ -91,7 +91,30 @@ anyio.run(main)
 
 Network errors and transient statuses (408, 429, 5xx, Anthropic's 529) are retried up to three times, after the delay the server asks for or with exponential backoff and jitter; `retry=RetryPolicy(...)` from `agentanvil.backends.retry` changes the attempts and delays. A call that still fails raises `BackendError`.
 
-`agentanvil run` exists but is a placeholder until the evaluation pipeline lands in 0.2.0 ([#18](https://github.com/cchinchilla-dev/agentanvil/issues/18)).
+## Evaluate an agent (unreleased)
+
+`agentanvil run` runs an agent on each scenario, checks every run against the contract and writes `report.json` and `report.md` to `agentanvil-results`. The agent is a Python file, or a directory with a `__main__.py`, that follows the [runner protocol](docs/runner-protocol.md).
+
+```bash
+export OPENAI_API_KEY=...   # the judge's key; also ANTHROPIC_API_KEY or GEMINI_API_KEY
+agentanvil run agent.py --contract contract.yaml --scenarios scenarios.yaml \
+  --judge openai:gpt-4.1-mini --repeats 3 --record recordings/first
+
+# again, with the recorded LLM answers: no LLM calls, no key, no cost
+agentanvil replay recordings/first agent.py --contract contract.yaml
+```
+
+| Exit code | Meaning |
+|---|---|
+| `0` | The pass rate reaches `--threshold` (0.85) |
+| `1` | It does not |
+| `2` | The agent could not be evaluated; the reason is on `stderr` |
+
+- Without `--scenarios`, each input of the contract's tasks is a scenario.
+- A contract with `llm` policies, or tasks whose oracle is `llm` or `hybrid` (the default), needs `--judge`; `--no-judge` leaves those checks out.
+- `--record` sends the agent's OpenAI-compatible calls through the [transport proxy](docs/transport-proxy.md#driven-by-the-pipeline) to `--upstream` (`OPENAI_BASE_URL`, or OpenAI's API). Without it, the cost and `--budget` count only the judge. It needs an `openai` judge.
+- `replay` serves only the LLM calls that the recording holds; anything else the agent does, such as a web request, runs again.
+- `--budget` (10 USD) is checked between rounds, so the round under way always ends.
 
 ## Record and replay at the HTTP boundary (unreleased)
 
@@ -126,6 +149,7 @@ AgentAnvil
 │                    pass^k and flaky scenarios over repeated runs                      unreleased
 │                    single LLM judge with structured verdicts                          unreleased
 │                    pipeline: scenarios × repeats → runner → both layers → verdict     unreleased
+│                    `agentanvil run` and `agentanvil replay`                           unreleased
 │                    LLM-judge panel; human (active sampling)                           planned
 └── Reporter       — JSON and Markdown reports                                          unreleased
                      HTML report (#12); CI quality gate                                 planned

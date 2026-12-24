@@ -118,7 +118,8 @@ it.
 The runner enforces `timeout_ms`. The pipeline (`run_scenarios`) sets it to twice
 `contract.constraints.max_latency_ms`, and never less than 60 s, so a slow run
 still finishes and its latency shows up as a constraint finding instead of a
-kill; `PipelineConfig.timeout_ms` overrides it.
+kill; `PipelineConfig.timeout_ms`, or `agentanvil run --timeout` in seconds,
+overrides it.
 On timeout the process tree is terminated (best effort) and the result is
 flagged `timed_out=True` with `exit_code=-1`.
 

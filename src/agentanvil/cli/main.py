@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 import typer
@@ -39,20 +41,167 @@ def validate(
         raise typer.Exit(1) from exc
 
 
+_AGENT = typer.Argument(..., exists=True, help="Agent to run: a Python file or package directory.")
+_CONTRACT = typer.Option(
+    ..., "--contract", "-c", exists=True, dir_okay=False, help="Path to contract YAML."
+)
+
+
 @app.command()
 def run(
-    agent: Path = typer.Argument(..., help="Path to agent directory or file."),
-    contract: Path = typer.Option(..., "--contract", "-c", help="Path to contract YAML."),
-    threshold: float = typer.Option(0.85, "--threshold", "-t", help="Pass threshold (0-1)."),
-    budget: float = typer.Option(10.0, "--budget", "-b", help="Max spend in USD."),
+    agent: Path = _AGENT,
+    contract: Path = _CONTRACT,
+    scenarios: Path | None = typer.Option(
+        None,
+        exists=True,
+        dir_okay=False,
+        help="YAML list of scenarios. By default, one per input of the contract's tasks.",
+    ),
+    judge: str | None = typer.Option(
+        None, metavar="PROVIDER:MODEL", help="LLM judge, such as openai:gpt-4.1-mini."
+    ),
+    no_judge: bool = typer.Option(
+        False, "--no-judge", help="Leave out what the contract asks a judge to check."
+    ),
+    repeats: int = typer.Option(1, min=1, help="Rounds: runs of each scenario."),
+    seed: int = typer.Option(42, help="Seed sent to the agent and the judge."),
+    threshold: float = typer.Option(
+        0.85, "--threshold", "-t", min=0.0, max=1.0, help="Pass threshold (0-1)."
+    ),
+    budget: float = typer.Option(
+        10.0, "--budget", "-b", help="Spend in USD after which no round starts."
+    ),
+    timeout: int | None = typer.Option(
+        None, min=1, help="Seconds per run. By default, twice the contract's latency, at least 60."
+    ),
+    record: Path | None = typer.Option(
+        None, help="Empty or new directory to record every LLM call in, for a replay."
+    ),
+    upstream: str = typer.Option(
+        "https://api.openai.com/v1",
+        envvar="OPENAI_BASE_URL",
+        help="With --record, where the agent's LLM calls go.",
+    ),
+    out_dir: Path = typer.Option(
+        Path("agentanvil-results"), file_okay=False, help="Where the reports go."
+    ),
 ) -> None:
-    """Run a full evaluation of an agent against a contract."""
-    console.print(f"[bold]AgentAnvil[/bold] · evaluating [cyan]{agent}[/cyan]")
-    console.print(f"Contract : {contract}")
-    console.print(f"Threshold: {threshold}  Budget: ${budget:.2f}")
-    console.print()
-    console.print("[yellow]Full evaluation pipeline not yet implemented.[/yellow]")
-    console.print("Use [bold]agentanvil validate[/bold] to check your contract.")
+    """Evaluate an agent against a contract.
+
+    Exits with 0 when it passes, 1 when it does not and 2 when it cannot be evaluated.
+    """
+    import anyio
+    from pydantic import ValidationError
+
+    from agentanvil.backends.direct import DirectBackend
+    from agentanvil.cli import _helpers
+    from agentanvil.evaluator import SingleJudge
+    from agentanvil.pipeline import (
+        PipelineConfig,
+        ProxyBoundary,
+        default_scenarios,
+        load_scenarios,
+    )
+
+    _helpers.check_agent(agent)
+    if judge is not None and no_judge:
+        raise typer.BadParameter("use --judge or --no-judge, not both")
+    try:
+        config = PipelineConfig(
+            repeats=repeats,
+            seed=seed,
+            threshold=threshold,
+            timeout_ms=None if timeout is None else timeout * 1000,
+            budget_usd=Decimal(str(budget)),
+            ks=tuple(sorted({1, repeats})),
+        )
+    except ValidationError as exc:
+        first = exc.errors()[0]
+        raise typer.BadParameter(f"{first['loc'][0]}: {first['msg']}") from exc
+    with _helpers.exit_on_error():
+        loaded = _helpers.load_contract(contract)
+        suite = default_scenarios(loaded) if scenarios is None else load_scenarios(scenarios)
+        judged = _helpers.needs_judge(loaded, suite)
+        if judged and judge is None and not no_judge:
+            raise typer.BadParameter(
+                "the contract has policies or tasks for an LLM judge: pass --judge, or --no-judge"
+                " to leave them out"
+            )
+        backend, key = None, ""
+        if judge is not None:
+            provider, model = _helpers.split_judge(judge)
+            if record is not None and provider != "openai":
+                raise typer.BadParameter("--record needs an openai judge", param_hint="--judge")
+            _helpers.check_price(model)
+            key = _helpers.api_key(provider)
+            backend = SingleJudge(DirectBackend(provider, key), model, seed=seed)
+        boundary = None
+        if record is not None:
+            _helpers.warn_cleartext(upstream)
+            boundary = ProxyBoundary(record, mode="record", upstream=upstream, api_key=key)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        result = anyio.run(
+            partial(
+                _helpers.evaluate,
+                loaded,
+                suite,
+                agent,
+                judge=backend,
+                config=config,
+                boundary=boundary,
+            )
+        )
+        _helpers.finish(
+            result, out_dir, judged=not (judged and no_judge), agent_cost=record is not None
+        )
+
+
+@app.command()
+def replay(
+    recording: Path = typer.Argument(
+        ..., exists=True, file_okay=False, help="Directory that `run --record` wrote."
+    ),
+    agent: Path = _AGENT,
+    contract: Path = _CONTRACT,
+    out_dir: Path = typer.Option(
+        Path("agentanvil-replay"), file_okay=False, help="Where the reports go."
+    ),
+) -> None:
+    """Evaluate an agent again with the LLM answers of a recording, without calling an LLM.
+
+    The contract must be the recorded one; scenarios and settings come from the recording.
+    Exits with 0 when it passes, 1 when it does not and 2 when it cannot be evaluated,
+    also because the agent makes other LLM calls than the recorded ones.
+    """
+    import anyio
+
+    from agentanvil.backends.direct import DirectBackend
+    from agentanvil.cli import _helpers
+    from agentanvil.evaluator import SingleJudge
+    from agentanvil.pipeline import ProxyBoundary, RecordingManifest
+
+    _helpers.check_agent(agent)
+    with _helpers.exit_on_error():
+        loaded = _helpers.load_contract(contract)
+        manifest = RecordingManifest.read(recording)
+        judge = None
+        if manifest.judge_model is not None:
+            backend = DirectBackend("openai", "")
+            judge = SingleJudge(backend, manifest.judge_model, seed=manifest.config.seed)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        result = anyio.run(
+            partial(
+                _helpers.evaluate,
+                loaded,
+                manifest.scenarios,
+                agent,
+                judge=judge,
+                config=manifest.config,
+                boundary=ProxyBoundary(recording, mode="replay"),
+            )
+        )
+        judged = judge is not None or not _helpers.needs_judge(loaded, manifest.scenarios)
+        _helpers.finish(result, out_dir, judged=judged, agent_cost=True)
 
 
 @app.command()

@@ -270,6 +270,9 @@ async with ProxyBoundary("recordings/toy", mode="record") as boundary:
                                 boundary=boundary)
 ```
 
+From the terminal, `agentanvil run --record DIR` records a suite this way and
+`agentanvil replay DIR AGENT -c CONTRACT` replays it.
+
 - The agent gets `OPENAI_BASE_URL` and `OPENAI_API_BASE` pointing at its
   session, on top of the environment it would get anyway, and 127.0.0.1 is
   added to `NO_PROXY` and `no_proxy` (left as `*` when that is set) so that an

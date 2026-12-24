@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- `agentanvil run` and `agentanvil replay` (#13): evaluate an agent from the terminal, or again
+  offline from a recording, with JSON and Markdown reports and exit code 0, 1 or 2.
 - Reports (#12): `reporter.render` writes a `SuiteResult` as JSON, complete and versioned, or as
   Markdown for a pull request, within GitHub's comment limit and without the text a rule caught.
 - Recording and replay of an agent's LLM calls (#13): `ProxyBoundary` puts the agent and the

@@ -61,49 +61,13 @@ def test_cli_validate_rejects_missing_required_field(tmp_path: Path) -> None:
     assert result.exit_code == 1
 
 
-def test_cli_run_prints_placeholder(tmp_path: Path) -> None:
-    yaml_path = tmp_path / "contract.yaml"
-    yaml_path.write_text('name: stub-agent\nversion: "1.0"\n')
-    agent_dir = tmp_path / "agent"
-    agent_dir.mkdir()
-    result = runner.invoke(
-        app,
-        ["run", str(agent_dir), "--contract", str(yaml_path)],
-    )
-    assert result.exit_code == 0
-    assert "evaluating" in result.stdout
-    assert "not yet implemented" in result.stdout
-
-
-def test_cli_run_threshold_and_budget_flags_render(tmp_path: Path) -> None:
-    yaml_path = tmp_path / "contract.yaml"
-    yaml_path.write_text('name: stub-agent\nversion: "1.0"\n')
-    agent_dir = tmp_path / "agent"
-    agent_dir.mkdir()
-    result = runner.invoke(
-        app,
-        [
-            "run",
-            str(agent_dir),
-            "--contract",
-            str(yaml_path),
-            "--threshold",
-            "0.9",
-            "--budget",
-            "5.5",
-        ],
-    )
-    assert result.exit_code == 0
-    assert "0.9" in result.stdout
-    assert "5.50" in result.stdout
-
-
-def test_cli_help_lists_three_commands() -> None:
+def test_cli_help_lists_the_commands() -> None:
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
     assert "version" in result.stdout
     assert "validate" in result.stdout
     assert "run" in result.stdout
+    assert "replay" in result.stdout
 
 
 def test_cli_no_args_shows_help() -> None:
