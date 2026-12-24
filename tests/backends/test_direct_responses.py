@@ -10,10 +10,10 @@ import anyio
 import httpx
 import pytest
 
-from agentanvil.backends import pricing
+from agentanvil.backends import openai_usage, pricing
 from agentanvil.backends.direct import DirectBackend
 from agentanvil.backends.retry import RetryPolicy
-from agentanvil.backends.types import Message
+from agentanvil.backends.types import LLMResponse, Message
 from agentanvil.exceptions import BackendError, PricingError
 
 HI = [Message(role="user", content="hi")]
@@ -205,3 +205,42 @@ def test_a_price_that_is_not_a_number_is_a_pricing_error(entry: dict[str, Any]) 
     table = {"my-model": entry}
     with pytest.raises(PricingError, match="needs a number for input and output"):
         pricing.cost_for("", "my-model", input_tokens=1, output_tokens=1, pricing_table=table)
+
+
+def _stream(*events: dict[str, Any]) -> httpx.Response:
+    body = "".join(f"data: {json.dumps(event)}\n\n" for event in events) + "data: [DONE]\n\n"
+    return httpx.Response(200, content=body.encode(), headers={"content-type": "text/event-stream"})
+
+
+@pytest.mark.parametrize(
+    "last",
+    [
+        {"model": MODEL["openai"], "choices": [], "usage": {"prompt_tokens": -3}},
+        {"model": MODEL["openai"], "choices": "hi", "usage": {"prompt_tokens": 1}},
+    ],
+)
+async def test_a_stream_of_another_shape_is_a_backend_error(last: dict[str, Any]) -> None:
+    first = {"model": MODEL["openai"], "choices": [{"index": 0, "delta": {"content": "hi"}}]}
+    backend, _ = _backend("openai", _stream(first, last))
+    with pytest.raises(BackendError, match="^openai sent a response that AgentAnvil cannot"):
+        _ = [chunk async for chunk in backend.stream(HI, model=MODEL["openai"])]
+
+
+def test_a_recording_with_negative_counts_is_still_read() -> None:
+    assert openai_usage({"prompt_tokens": -1, "completion_tokens": 2}).input_tokens == -1
+    usage = {"input_tokens": -1, "output_tokens": 1}
+    raw = {
+        "content": "hi",
+        "usage": usage,
+        "finish_reason": "stop",
+        "latency_ms": 1,
+        "cost_usd": "0",
+        "model": "m",
+    }
+    assert LLMResponse.model_validate({**raw, "provider": "openai"}).usage.input_tokens == -1
+
+
+def test_an_empty_pricing_table_is_used_as_given() -> None:
+    assert not pricing.has_price("gpt-4o", pricing_table={})
+    with pytest.raises(PricingError, match="No pricing for 'gpt-4o'"):
+        pricing.cost_for("", "gpt-4o", input_tokens=1, output_tokens=1, pricing_table={})

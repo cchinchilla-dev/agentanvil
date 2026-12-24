@@ -11,8 +11,9 @@ Override resolution order for `cost_for`:
 3. Bundled `pricing.yaml`.
 
 `cost_for` raises `PricingError`, also a `KeyError`, on unknown models
-and on entries without a numeric ``input`` and ``output``. Callers can opt out by passing
-`default=Decimal(0)`. `DirectBackend` prices each response with it: behind a
+and on entries without a finite number for ``input`` and ``output``. For an
+unknown model, callers can opt out by passing `default=Decimal(0)`; a malformed
+entry raises even then. `DirectBackend` prices each response with it: behind a
 custom ``base_url`` (vLLM, SGLang, Ollama) an unknown model costs 0 and the
 response has ``priced=False``, since a self-hosted server has no list price;
 against the vendor's API it raises, and so does `cost_estimate`.
@@ -80,7 +81,7 @@ def _find_entry(table: dict[str, Any], model: str) -> dict[str, Any] | None:
 
 def has_price(model: str, *, pricing_table: dict[str, Any] | None = None) -> bool:
     """Whether the table has an entry for ``model``, exact or by prefix."""
-    return _find_entry(pricing_table or _get_table(), model) is not None
+    return _find_entry(_get_table() if pricing_table is None else pricing_table, model) is not None
 
 
 def cost_for(
@@ -106,7 +107,7 @@ def cost_for(
     the YAML table is keyed by model id alone.
     """
     del provider  # accepted for compat; not used.
-    entry = _find_entry(pricing_table or _get_table(), model)
+    entry = _find_entry(_get_table() if pricing_table is None else pricing_table, model)
     if entry is None:
         if default is not None:
             return default

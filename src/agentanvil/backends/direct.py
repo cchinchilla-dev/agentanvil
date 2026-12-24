@@ -9,8 +9,9 @@ limiter: `AgentLoomBackend` (#9) brings those.
 
 from __future__ import annotations
 
+import contextlib
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from decimal import Decimal
 from typing import Literal
 
@@ -99,15 +100,8 @@ class DirectBackend(LLMBackend):
             self._retry,
         )
         latency_ms = (time.monotonic_ns() - start) // 1_000_000
-        try:
-            return self._client.normalise(raw, latency_ms=latency_ms)
-        except BackendError:
-            raise
-        except (LookupError, TypeError, ValueError, AttributeError, ArithmeticError) as exc:
-            reason = f"{type(exc).__name__}: {exc}".splitlines()[0]
-            raise BackendError(
-                f"{self.provider} sent a response that AgentAnvil cannot read ({reason})"
-            ) from exc
+        with _reading(self.provider):
+            return _counted(self._client.normalise(raw, latency_ms=latency_ms))
 
     async def stream(
         self,
@@ -132,8 +126,11 @@ class DirectBackend(LLMBackend):
             ),
             self._retry,
         )
-        async for response in self._client.normalise_stream(chunks, model=model, start_ns=start):
-            yield response
+        with _reading(self.provider):
+            async for response in self._client.normalise_stream(
+                chunks, model=model, start_ns=start
+            ):
+                yield _counted(response)
 
     def cost_estimate(
         self,
@@ -149,3 +146,26 @@ class DirectBackend(LLMBackend):
             output_tokens=output_tokens,
             reasoning_tokens=reasoning_tokens,
         )
+
+
+@contextlib.contextmanager
+def _reading(provider: str) -> Iterator[None]:
+    """A response of another shape becomes `BackendError`; a `BackendError` passes as it is."""
+    try:
+        yield
+    except BackendError:
+        raise
+    except (LookupError, TypeError, ValueError, AttributeError, ArithmeticError) as exc:
+        reason = f"{type(exc).__name__}: {exc}".splitlines()[0]
+        raise BackendError(
+            f"{provider} sent a response that AgentAnvil cannot read ({reason})"
+        ) from exc
+
+
+def _counted(response: LLMResponse) -> LLMResponse:
+    """A live response with a negative token count is refused; recordings keep theirs."""
+    usage = response.usage
+    counts = (usage.input_tokens, usage.output_tokens, usage.reasoning_tokens, usage.cached_tokens)
+    if min(counts) < 0:
+        raise ValueError(f"negative token count in {usage!r}")
+    return response
