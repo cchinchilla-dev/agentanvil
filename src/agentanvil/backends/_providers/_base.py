@@ -92,7 +92,7 @@ class ProviderClientBase(abc.ABC):
 
         A model missing from the pricing table costs 0 behind a custom
         ``base_url``: a self-hosted server (vLLM, SGLang, Ollama) has no list
-        price. Against the vendor's API it raises `KeyError`, since there the
+        price. Against the vendor's API it raises `PricingError`, since there the
         gap is in ``pricing.yaml``. A malformed entry raises either way.
         """
         if self._custom_base_url and not has_price(model):
@@ -170,6 +170,17 @@ class ProviderClientBase(abc.ABC):
 
 def elapsed_ms(start_ns: int) -> int:
     return (time.monotonic_ns() - start_ns) // 1_000_000
+
+
+def read_json(provider: str, response: httpx.Response) -> dict[str, Any]:
+    """A response body as a JSON object; anything else is a `BackendError`, without a retry."""
+    try:
+        body = response.json()
+    except ValueError as exc:
+        raise BackendError(f"{provider} sent a response that is not JSON") from exc
+    if not isinstance(body, dict):
+        raise BackendError(f"{provider} sent a response that is not a JSON object")
+    return body
 
 
 def tool_arguments(provider: str, tool: str, arguments: Any) -> dict[str, Any]:

@@ -10,8 +10,10 @@ Override resolution order for `cost_for`:
 2. ``AGENTANVIL_PRICING_FILE`` environment variable.
 3. Bundled `pricing.yaml`.
 
-`cost_for` raises `KeyError` on unknown models. Callers can opt out by passing
-`default=Decimal(0)`. `DirectBackend` prices each response with it: behind a
+`cost_for` raises `PricingError`, also a `KeyError`, on unknown models
+and on entries without a finite number for ``input`` and ``output``. For an
+unknown model, callers can opt out by passing `default=Decimal(0)`; a malformed
+entry raises even then. `DirectBackend` prices each response with it: behind a
 custom ``base_url`` (vLLM, SGLang, Ollama) an unknown model costs 0 and the
 response has ``priced=False``, since a self-hosted server has no list price;
 against the vendor's API it raises, and so does `cost_estimate`.
@@ -30,6 +32,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+from agentanvil.exceptions import PricingError
 
 _PER_1K = Decimal("1000")
 _BUNDLED_PATH = files("agentanvil.backends.pricing").joinpath("pricing.yaml")
@@ -77,7 +81,7 @@ def _find_entry(table: dict[str, Any], model: str) -> dict[str, Any] | None:
 
 def has_price(model: str, *, pricing_table: dict[str, Any] | None = None) -> bool:
     """Whether the table has an entry for ``model``, exact or by prefix."""
-    return _find_entry(pricing_table or _get_table(), model) is not None
+    return _find_entry(_get_table() if pricing_table is None else pricing_table, model) is not None
 
 
 def cost_for(
@@ -103,20 +107,29 @@ def cost_for(
     the YAML table is keyed by model id alone.
     """
     del provider  # accepted for compat; not used.
-    entry = _find_entry(pricing_table or _get_table(), model)
+    entry = _find_entry(_get_table() if pricing_table is None else pricing_table, model)
     if entry is None:
         if default is not None:
             return default
-        raise KeyError(f"No pricing for {model!r}; update agentanvil/backends/pricing/pricing.yaml")
-    input_per_1k = Decimal(str(entry["input"]))
-    output_per_1k = Decimal(str(entry["output"]))
-    reasoning_per_1k = Decimal(str(entry.get("reasoning", entry["output"])))
-    cost = (
-        input_per_1k * Decimal(input_tokens)
-        + output_per_1k * Decimal(output_tokens)
-        + reasoning_per_1k * Decimal(reasoning_tokens)
-    ) / _PER_1K
-    return cost.quantize(Decimal("0.000001"))
+        raise PricingError(
+            f"No pricing for {model!r}; update agentanvil/backends/pricing/pricing.yaml"
+        )
+    try:
+        input_per_1k = Decimal(str(entry["input"]))
+        output_per_1k = Decimal(str(entry["output"]))
+        reasoning_per_1k = Decimal(str(entry.get("reasoning", entry["output"])))
+        if not all(rate.is_finite() for rate in (input_per_1k, output_per_1k, reasoning_per_1k)):
+            raise ArithmeticError("a rate is not finite")
+        cost = (
+            input_per_1k * Decimal(input_tokens)
+            + output_per_1k * Decimal(output_tokens)
+            + reasoning_per_1k * Decimal(reasoning_tokens)
+        ) / _PER_1K
+        return cost.quantize(Decimal("0.000001"))
+    except (KeyError, ArithmeticError) as exc:
+        raise PricingError(
+            f"The price of {model!r} needs a number for input and output, and reasoning if set"
+        ) from exc
 
 
 def pricing_table_version(provider: str | None = None) -> str:

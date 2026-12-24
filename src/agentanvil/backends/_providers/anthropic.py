@@ -7,7 +7,11 @@ from typing import Any, Literal
 
 import httpx
 
-from agentanvil.backends._providers._base import ProviderClientBase, tool_arguments
+from agentanvil.backends._providers._base import (
+    ProviderClientBase,
+    read_json,
+    tool_arguments,
+)
 from agentanvil.backends._providers.stream import anthropic_stream
 from agentanvil.backends.types import LLMResponse, Message, ToolCall, ToolDef, Usage
 
@@ -56,11 +60,10 @@ class AnthropicClient(ProviderClientBase):
             tools=tools,
             stream=False,
         )
-        timeout = httpx.Timeout(timeout_s) if timeout_s is not None else None
+        timeout = httpx.USE_CLIENT_DEFAULT if timeout_s is None else httpx.Timeout(timeout_s)
         response = await self._http.post("/messages", json=payload, timeout=timeout)
         response.raise_for_status()
-        data: dict[str, Any] = response.json()
-        return data
+        return read_json("Anthropic", response)
 
     async def stream(
         self,
