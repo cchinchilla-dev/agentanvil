@@ -72,10 +72,10 @@ class Usage(BaseModel):
     everything the model generated, and each token is billed once.
     """
 
-    input_tokens: int
-    output_tokens: int
-    reasoning_tokens: int = 0
-    cached_tokens: int = 0
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+    reasoning_tokens: int = Field(default=0, ge=0)
+    cached_tokens: int = Field(default=0, ge=0)
 
 
 class LLMResponse(BaseModel):

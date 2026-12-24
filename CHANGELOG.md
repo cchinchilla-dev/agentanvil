@@ -95,7 +95,8 @@
 
 ### Fixed
 - `DirectBackend` keeps the client's 60 s timeout when a call sets none, and a response or price it
-  cannot read is a `BackendError` (`PricingError`, still a `KeyError`), not a traceback (#8).
+  cannot read is a `BackendError` (`PricingError`, still a `KeyError`), not a traceback; `Usage`
+  refuses negative token counts (#8).
 - `SubprocessRunner` keeps the result of an agent that exits without reading its whole input,
   instead of raising (#13).
 - `temperature` is optional (`None` by default) in `LLMBackend` and `SingleJudge`, and `DirectBackend`
