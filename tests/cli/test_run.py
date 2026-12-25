@@ -118,6 +118,7 @@ def test_no_judge_says_what_was_not_checked(tmp_path: Path) -> None:
         (("--threshold", "nan"), {}, "threshold"),
         ((), {"tasks": []}, "no scenarios"),
         ((), {"policies": [{"id": "x"}]}, "Invalid contract"),
+        ((), {"constraints": {"forbidden_patterns": ["("]}}, "has 1 fatal problems"),
     ],
 )
 def test_run_refuses_what_it_cannot_evaluate(
@@ -158,6 +159,14 @@ def test_a_cleartext_upstream_on_another_machine_warns(
 ) -> None:
     _helpers.warn_cleartext(upstream)
     assert ("plain http" in capsys.readouterr().err) is warns
+
+
+def test_a_contract_warning_is_printed_and_the_run_goes_on(tmp_path: Path) -> None:
+    rule = {"id": "quiet", "description": "Stay quiet.", "check": "rule"}
+    result = run(tmp_path, policies=[rule])
+    assert result.exit_code == 0
+    assert "[warning] rule_without_pattern: policy 'quiet'" in result.stderr
+    assert (tmp_path / "out" / "report.json").exists()
 
 
 def test_a_directory_without_a_main_module_is_refused(tmp_path: Path) -> None:

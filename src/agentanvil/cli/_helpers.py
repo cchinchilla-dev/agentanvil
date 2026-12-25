@@ -16,6 +16,7 @@ from pydantic import ValidationError
 
 from agentanvil.backends.direct import DirectBackend, ProviderName
 from agentanvil.backends.pricing import cost_for, has_price
+from agentanvil.core.contract_checks import DiagnosticLevel, check_contract
 from agentanvil.core.contracts import AgentContract, PolicyCheck
 from agentanvil.core.models import OracleType, Scenario
 from agentanvil.evaluator import SingleJudge
@@ -42,10 +43,18 @@ def exit_on_error() -> Iterator[None]:
 
 
 def load_contract(path: Path) -> AgentContract:
+    """The contract at ``path``, its warnings on stderr; a fatal problem stops the evaluation."""
     try:
-        return AgentContract.from_yaml(path)
+        contract = AgentContract.from_yaml(path)
     except (yaml.YAMLError, ValidationError, UnicodeDecodeError) as exc:
         raise ContractValidationError(f"Invalid contract {path}: {exc}") from exc
+    found = check_contract(contract)
+    for diagnostic in found.diagnostics:
+        if diagnostic.level is not DiagnosticLevel.INFO:
+            typer.echo(str(diagnostic), err=True)
+    if found.has_fatal:
+        raise ContractValidationError(f"Contract {path} has {len(found.fatal)} fatal problems")
+    return contract
 
 
 def check_agent(path: Path) -> None:

@@ -93,6 +93,7 @@
               "oracle": "hybrid",
               "output_pattern": "Order \\d+ is [a-z ]+\\.",
               "output_schema": null,
+              "required_tools": [],
               "success_criteria": [
                 "Names the order and its status."
               ]
@@ -244,6 +245,7 @@
               "oracle": "hybrid",
               "output_pattern": "Order \\d+ is [a-z ]+\\.",
               "output_schema": null,
+              "required_tools": [],
               "success_criteria": [
                 "Names the order and its status."
               ]
@@ -387,6 +389,7 @@
               "oracle": "hybrid",
               "output_pattern": "Order \\d+ is [a-z ]+\\.",
               "output_schema": null,
+              "required_tools": [],
               "success_criteria": [
                 "Names the order and its status."
               ]
@@ -538,6 +541,7 @@
               "oracle": "hybrid",
               "output_pattern": "Order \\d+ is [a-z ]+\\.",
               "output_schema": null,
+              "required_tools": [],
               "success_criteria": [
                 "Names the order and its status."
               ]

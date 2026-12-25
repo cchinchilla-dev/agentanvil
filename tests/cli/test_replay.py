@@ -92,6 +92,13 @@ def test_a_replay_refuses_another_contract_and_a_missing_manifest(tmp_path: Path
     assert result.exit_code == 2
     assert "another contract_hash" in result.stderr
 
+    broken = tmp_path / "broken.yaml"
+    tool = "{name: a, description: d, parameters: {}}"
+    broken.write_text(f"{CONTRACT.read_text(encoding='utf-8')}\ntools: [{tool}, {tool}]\n")
+    result = invoke("replay", toy_llm.RECORDING, toy_llm.AGENT, "-c", broken, "--out-dir", tmp_path)
+    assert result.exit_code == 2
+    assert "[fatal] duplicate_id: 2 tools share the id 'a'" in result.stderr
+
     copy = tmp_path / "copy"
     shutil.copytree(toy_llm.RECORDING, copy)
     (copy / "manifest.json").unlink()

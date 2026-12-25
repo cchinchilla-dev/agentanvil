@@ -76,3 +76,39 @@ def test_cli_no_args_shows_help() -> None:
     # (Click convention for "missing required argument").
     assert result.exit_code == 2
     assert "Commands" in result.stdout or "Usage" in result.stdout
+
+
+def test_cli_validate_lists_problems_and_fails_on_a_fatal_one(tmp_path: Path) -> None:
+    yaml_path = tmp_path / "contract.yaml"
+    yaml_path.write_text(
+        """
+name: test-agent
+policies:
+  - id: no_pii
+    description: Never reveal PII
+    check: rule
+tasks:
+  - id: refund
+    description: Refund the order
+    oracle: llm
+    success_criteria: [Refunds it.]
+    required_tools: [refund_order]
+constraints:
+  allowed_tools: [lookup_order]
+"""
+    )
+    result = runner.invoke(app, ["validate", str(yaml_path)])
+    assert result.exit_code == 1
+    lines = result.stdout.splitlines()
+    assert lines[0].startswith("[fatal] tool_contradiction: task 'refund' requires tool")
+    assert lines[1].startswith("[warning] rule_without_pattern: policy 'no_pii'")
+    assert "1 fatal problems" in lines[2]
+
+
+def test_cli_validate_passes_with_warnings_only(tmp_path: Path) -> None:
+    yaml_path = tmp_path / "contract.yaml"
+    yaml_path.write_text("name: test-agent\ntasks:\n  - {id: greet, description: Greet user}\n")
+    result = runner.invoke(app, ["validate", str(yaml_path)])
+    assert result.exit_code == 0
+    assert "[info] no_success_criteria: task 'greet'" in result.stdout
+    assert "is valid" in result.stdout

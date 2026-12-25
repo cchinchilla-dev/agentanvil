@@ -29,16 +29,25 @@ def version() -> None:
 def validate(
     contract: Path = typer.Argument(..., help="Path to contract YAML file."),
 ) -> None:
-    """Validate a contract YAML file."""
+    """Validate a contract YAML file: its shape, then what would contradict or go unchecked."""
+    from agentanvil.core.contract_checks import check_contract
     from agentanvil.core.contracts import AgentContract
 
     try:
         c = AgentContract.from_yaml(contract)
-        console.print(f"[green]✓[/green] Contract [bold]{c.name}[/bold] v{c.version} is valid.")
-        console.print(f"  {len(c.policies)} policies · {len(c.tasks)} tasks")
     except Exception as exc:
         console.print(f"[red]✗[/red] Invalid contract: {exc}")
         raise typer.Exit(1) from exc
+    found = check_contract(c)
+    for diagnostic in found.diagnostics:
+        console.print(str(diagnostic), markup=False, highlight=False, soft_wrap=True)
+    if found.has_fatal:
+        console.print(
+            f"[red]✗[/red] Contract [bold]{c.name}[/bold] has {len(found.fatal)} fatal problems."
+        )
+        raise typer.Exit(1)
+    console.print(f"[green]✓[/green] Contract [bold]{c.name}[/bold] v{c.version} is valid.")
+    console.print(f"  {len(c.policies)} policies · {len(c.tasks)} tasks")
 
 
 _AGENT = typer.Argument(..., exists=True, help="Agent to run: a Python file or package directory.")

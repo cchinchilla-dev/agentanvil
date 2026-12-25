@@ -37,6 +37,7 @@ Project rules for contributors and AI coding assistants. Any assistant that read
 
 Implemented (0.1.x):
 - `core/contracts.py` — `AgentContract`, `Policy`, `Task`, `Constraints` — YAML ↔ Pydantic
+- `core/contract_checks.py` — `check_contract`: static diagnostics of a contract (contradictions, dangling references, what nothing checks); see [docs/contracts.md](docs/contracts.md)
 - `core/models.py` — shared types: `Scenario`, `EvalResult`, `ScoreBreakdown`
 - `core/traces.py` — `Trace` and typed `Step` records of an agent run
 - `core/run_record.py`, `core/report.py` — run metadata and report models
