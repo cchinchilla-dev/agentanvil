@@ -90,19 +90,28 @@ def api_key(provider: ProviderName) -> str:
     return key
 
 
+_PROBES = ((1, 1), (1000, 0), (0, 1000))  # tokens priced to check a table entry
+
+
 def check_price(model: str, role: str = "judge") -> None:
-    """Refuse a model without a price before a call is paid: its cost would be unknown."""
-    if not has_price(model):
+    """Refuse a model without a usable price before a call is paid: its cost would be unknown."""
+    try:
+        priced = has_price(model)
+    except ValueError as exc:
+        raise BackendError(f"cannot read the pricing table: {exc}") from exc
+    if not priced:
         raise BackendError(
             f"the {role} model {model!r} has no price: add it to a pricing file and set"
             " AGENTANVIL_PRICING_FILE to its path"
         )
     try:
-        cost_for("", model, input_tokens=1, output_tokens=1)
+        rates = [cost_for("", model, input_tokens=i, output_tokens=o) for i, o in _PROBES]
     except (KeyError, ArithmeticError) as exc:
         raise BackendError(
             f"the price of the {role} model {model!r} needs a number for both input and output"
         ) from exc
+    if any(rate < 0 for rate in rates):
+        raise BackendError(f"the price of the {role} model {model!r} is below 0")
 
 
 def warn_cleartext(upstream: str) -> None:

@@ -102,7 +102,7 @@ and finishes at one of the steps in `end`. `max_steps` caps the steps of one run
 | `infeasible_limit` | fatal | The least a run needs is over `max_latency_ms`, `max_tool_calls`, `max_steps` or `max_cost_per_interaction_usd` |
 | `workflow_tool` | warning | A step calls a tool that `tools` does not declare; checked only when `tools` is not empty |
 | `forbidden_step` | warning | A step calls a tool that `allowed_tools` leaves out; runs are then checked without it |
-| `near_limit` | warning | The least a run needs is 90 % of a limit or more |
+| `near_limit` | warning | The least a run needs is 90 % of a limit or more; a limit of 0 that the cheapest run meets exactly gives no warning |
 | `cost_not_checked` | info | The contract caps the cost, but its LLM steps have no price |
 
 Each limit is checked on its own, against the cheapest run for that limit, and the diagnostic

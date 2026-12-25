@@ -57,7 +57,8 @@ def validate(
     except Exception as exc:
         console.print(f"[red]✗[/red] Invalid contract: {exc}")
         raise typer.Exit(1) from exc
-    found = check_contract(c, cost_fn=priced)
+    with _helpers.exit_on_error():
+        found = check_contract(c, cost_fn=priced)
     for diagnostic in found.diagnostics:
         console.print(str(diagnostic), markup=False, highlight=False, soft_wrap=True)
     if found.has_fatal:

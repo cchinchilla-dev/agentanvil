@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -164,3 +165,29 @@ def test_cli_validate_refuses_a_model_it_cannot_price(
     result = runner.invoke(app, ["validate", str(priced), "--model", model])
     assert result.exit_code == 2
     assert message in " ".join(result.stderr.replace("│", " ").split())
+
+
+@pytest.mark.parametrize(
+    ("table", "message"),
+    [
+        ("[]", "cannot read the pricing table"),
+        ("my-model: {input: -0.001, output: 0.001}", "is below 0"),
+    ],
+)
+def test_cli_validate_refuses_a_pricing_table_it_cannot_use(
+    priced: Path, table: str, message: str
+) -> None:
+    Path(os.environ["AGENTANVIL_PRICING_FILE"]).write_text(table, encoding="utf-8")
+    result = runner.invoke(app, ["validate", str(priced), "--model", "openai:my-model"])
+    assert result.exit_code == 2
+    assert message in result.stderr
+
+
+def test_cli_validate_exits_with_2_when_a_step_cannot_be_priced(priced: Path) -> None:
+    priced.write_text(
+        WORKFLOW.replace("min_input_tokens: 1000", "min_input_tokens: " + "9" * 40),
+        encoding="utf-8",
+    )
+    result = runner.invoke(app, ["validate", str(priced), "--model", "openai:my-model"])
+    assert result.exit_code == 2
+    assert result.stderr.startswith("Error: The price of 'my-model'")
