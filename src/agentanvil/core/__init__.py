@@ -1,5 +1,11 @@
 """Core domain models shared across AgentAnvil modules."""
 
+from agentanvil.core.contract_checks import (
+    ContractDiagnostics,
+    Diagnostic,
+    DiagnosticLevel,
+    check_contract,
+)
 from agentanvil.core.contracts import (
     AgentContract,
     Constraints,
@@ -31,6 +37,9 @@ from agentanvil.core.traces import (
 __all__ = [
     "AgentContract",
     "Constraints",
+    "ContractDiagnostics",
+    "Diagnostic",
+    "DiagnosticLevel",
     "ErrorStep",
     "EvalResult",
     "InterAgentStep",
@@ -52,4 +61,5 @@ __all__ = [
     "Task",
     "ToolCallStep",
     "Trace",
+    "check_contract",
 ]

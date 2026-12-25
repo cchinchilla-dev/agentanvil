@@ -53,6 +53,30 @@ def test_tool_correctness_validates_args_against_schema() -> None:
     assert check.tool_usage_correctness.passed is True
 
 
+@pytest.mark.parametrize(
+    ("steps", "missing"),
+    [
+        ((), ["get_weather", "send"]),
+        ((tool_step("s1", "get_weather", None),), ["send"]),
+        ((tool_step("s1", "send", {}), tool_step("s2", "get_weather", {"city": "Lima"})), []),
+    ],
+)
+def test_each_required_tool_the_run_never_calls_is_a_finding(
+    steps: tuple[Any, ...], missing: list[str]
+) -> None:
+    contract = _with_task(required_tools=["get_weather", "send", "get_weather"])
+    check = evaluate(contract, *steps, task_id="t1").tool_usage_correctness
+    assert check.applicable
+    assert [(f.ref, f.location, f.message) for f in check.findings] == [
+        (name, None, "required tool not called") for name in missing
+    ]
+
+
+def test_required_tools_of_another_task_do_not_apply() -> None:
+    contract = _with_task(required_tools=["get_weather"])
+    assert not evaluate(contract).tool_usage_correctness.applicable
+
+
 def test_tool_correctness_reports_schema_failures() -> None:
     contract = AgentContract(name="agent", tools=[WEATHER])
     check = evaluate(contract, tool_step("s1", "get_weather", {"city": 3}))

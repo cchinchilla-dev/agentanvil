@@ -38,7 +38,8 @@ def tool_usage_correctness(record: RunRecord, contract: AgentContract) -> CheckR
     """Validate each tool call's arguments against the JSON Schema of its declared tool.
 
     A call to a tool the contract does not declare, or whose arguments were not
-    captured, is not checked.
+    captured, is not checked. Each of the ``required_tools`` of the scenario's
+    task that the run never calls is a finding.
     """
     validators = {t.name: _validator(t.parameters, f"tool {t.name!r}") for t in contract.tools}
     findings: list[Finding] = []
@@ -52,7 +53,15 @@ def tool_usage_correctness(record: RunRecord, contract: AgentContract) -> CheckR
         error = _schema_error(call.arguments, validators[call.tool_name], owner)
         if error is not None:
             findings.append(Finding(ref=call.tool_name, location=step.step_id, message=error))
-    return CheckResult(applicable=checked > 0, findings=findings)
+    task = next((t for t in contract.tasks if t.id == record.scenario.task_id), None)
+    required = [] if task is None else list(dict.fromkeys(task.required_tools))
+    called = {s.tool_call.tool_name for s in record.trace.steps if s.tool_call is not None}
+    findings += [
+        Finding(ref=name, message="required tool not called")
+        for name in required
+        if name not in called
+    ]
+    return CheckResult(applicable=checked > 0 or bool(required), findings=findings)
 
 
 def format_compliance(record: RunRecord, contract: AgentContract) -> CheckResult:

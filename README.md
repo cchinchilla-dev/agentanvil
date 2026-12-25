@@ -50,6 +50,8 @@ tasks:
   - id: answer_question
     description: Answer user questions accurately
     oracle: hybrid
+    success_criteria:
+      - Answers the question that was asked
 constraints:
   max_latency_ms: 3000
   max_cost_per_interaction_usd: 0.05
@@ -60,6 +62,8 @@ constraints:
 ```bash
 agentanvil validate contract.yaml
 ```
+
+Besides its shape, `validate` looks for what no run could satisfy or check: a required tool that `allowed_tools` leaves out, an invalid pattern or JSON Schema, a rule with no pattern. Details in [docs/contracts.md](docs/contracts.md).
 
 **3. Use the building blocks from Python:**
 
@@ -135,7 +139,8 @@ agentanvil proxy --log-dir recordings
 ```
 AgentAnvil
 ├── Contracts      — formal model of expected agent behaviour (YAML ↔ Pydantic)        available
-│                    static consistency analysis                                        planned (#4)
+│                    static checks: contradictions, dangling references                 unreleased
+│                    workflow graph, solver-backed consistency                          planned (#4)
 ├── Backends       — LLMBackend boundary: DirectBackend                                 available
 │                    AgentLoomBackend                                                   available
 ├── Runner         — SubprocessRunner                                                   available
