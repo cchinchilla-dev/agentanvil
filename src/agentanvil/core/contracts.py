@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from agentanvil.backends.types import ToolDef
 from agentanvil.core.models import OracleType
+from agentanvil.core.workflow import Workflow
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -65,6 +66,7 @@ class AgentContract(BaseModel):
     tasks: list[Task] = Field(default_factory=list)
     constraints: Constraints = Field(default_factory=Constraints)
     tools: list[ToolDef] = Field(default_factory=list)  # their schemas check tool-call arguments
+    workflow: Workflow | None = None  # the steps a run may take, for the static checks
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> AgentContract:

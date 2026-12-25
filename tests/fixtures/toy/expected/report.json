@@ -123,7 +123,8 @@
               }
             }
           ],
-          "version": "1.0"
+          "version": "1.0",
+          "workflow": null
         },
         "contract_hash": "sha256:56aa315ae406e058aadbf4fddd808ec3d4a022ff203306da4490d33664f08c04",
         "metadata": {
@@ -306,7 +307,8 @@
               }
             }
           ],
-          "version": "1.0"
+          "version": "1.0",
+          "workflow": null
         },
         "contract_hash": "sha256:56aa315ae406e058aadbf4fddd808ec3d4a022ff203306da4490d33664f08c04",
         "metadata": {
@@ -475,7 +477,8 @@
               }
             }
           ],
-          "version": "1.0"
+          "version": "1.0",
+          "workflow": null
         },
         "contract_hash": "sha256:56aa315ae406e058aadbf4fddd808ec3d4a022ff203306da4490d33664f08c04",
         "metadata": {
@@ -642,7 +645,8 @@
               }
             }
           ],
-          "version": "1.0"
+          "version": "1.0",
+          "workflow": null
         },
         "contract_hash": "sha256:56aa315ae406e058aadbf4fddd808ec3d4a022ff203306da4490d33664f08c04",
         "metadata": {
@@ -825,7 +829,8 @@
               }
             }
           ],
-          "version": "1.0"
+          "version": "1.0",
+          "workflow": null
         },
         "contract_hash": "sha256:56aa315ae406e058aadbf4fddd808ec3d4a022ff203306da4490d33664f08c04",
         "metadata": {
@@ -1010,7 +1015,8 @@
               }
             }
           ],
-          "version": "1.0"
+          "version": "1.0",
+          "workflow": null
         },
         "contract_hash": "sha256:56aa315ae406e058aadbf4fddd808ec3d4a022ff203306da4490d33664f08c04",
         "metadata": {

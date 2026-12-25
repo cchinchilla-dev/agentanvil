@@ -28,17 +28,37 @@ def version() -> None:
 @app.command()
 def validate(
     contract: Path = typer.Argument(..., help="Path to contract YAML file."),
+    model: str | None = typer.Option(
+        None,
+        "--model",
+        help="PROVIDER:MODEL whose prices check the workflow's cheapest run against the cost cap.",
+    ),
 ) -> None:
     """Validate a contract YAML file: its shape, then what would contradict or go unchecked."""
+    from agentanvil.backends.pricing import cost_for
+    from agentanvil.cli import _helpers
     from agentanvil.core.contract_checks import check_contract
     from agentanvil.core.contracts import AgentContract
+    from agentanvil.core.workflow import CostFunction
+
+    priced: CostFunction | None = None
+    if model is not None:
+        provider, name = _helpers.split_judge(model, option="--model")
+        with _helpers.exit_on_error():
+            _helpers.check_price(name, role="pricing")
+
+        def cost_fn(input_tokens: int, output_tokens: int) -> Decimal:
+            return cost_for(provider, name, input_tokens=input_tokens, output_tokens=output_tokens)
+
+        priced = cost_fn
 
     try:
         c = AgentContract.from_yaml(contract)
     except Exception as exc:
         console.print(f"[red]✗[/red] Invalid contract: {exc}")
         raise typer.Exit(1) from exc
-    found = check_contract(c)
+    with _helpers.exit_on_error():
+        found = check_contract(c, cost_fn=priced)
     for diagnostic in found.diagnostics:
         console.print(str(diagnostic), markup=False, highlight=False, soft_wrap=True)
     if found.has_fatal:

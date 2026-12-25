@@ -71,14 +71,14 @@ def needs_judge(contract: AgentContract, scenarios: Sequence[Scenario]) -> bool:
     return any(scenario.task_id in judged for scenario in scenarios)
 
 
-def split_judge(spec: str) -> tuple[ProviderName, str]:
+def split_judge(spec: str, option: str = "--judge") -> tuple[ProviderName, str]:
     """The provider and the model of ``PROVIDER:MODEL``."""
     name, _, model = spec.partition(":")
     provider = next((known for known in API_KEYS if known == name), None)
     if provider is None or not model:
         expected = ", ".join(API_KEYS)
         raise typer.BadParameter(
-            f"{spec!r} is not PROVIDER:MODEL with one of {expected}", param_hint="--judge"
+            f"{spec!r} is not PROVIDER:MODEL with one of {expected}", param_hint=option
         )
     return provider, model
 
@@ -90,19 +90,28 @@ def api_key(provider: ProviderName) -> str:
     return key
 
 
-def check_price(model: str) -> None:
-    """Refuse a model without a price before a call is paid: its cost would be unknown."""
-    if not has_price(model):
+_PROBES = ((1, 1), (1000, 0), (0, 1000))  # tokens priced to check a table entry
+
+
+def check_price(model: str, role: str = "judge") -> None:
+    """Refuse a model without a usable price before a call is paid: its cost would be unknown."""
+    try:
+        priced = has_price(model)
+    except ValueError as exc:
+        raise BackendError(f"cannot read the pricing table: {exc}") from exc
+    if not priced:
         raise BackendError(
-            f"the judge model {model!r} has no price: add it to a pricing file and set"
+            f"the {role} model {model!r} has no price: add it to a pricing file and set"
             " AGENTANVIL_PRICING_FILE to its path"
         )
     try:
-        cost_for("", model, input_tokens=1, output_tokens=1)
+        rates = [cost_for("", model, input_tokens=i, output_tokens=o) for i, o in _PROBES]
     except (KeyError, ArithmeticError) as exc:
         raise BackendError(
-            f"the price of the judge model {model!r} needs a number for both input and output"
+            f"the price of the {role} model {model!r} needs a number for both input and output"
         ) from exc
+    if any(rate < 0 for rate in rates):
+        raise BackendError(f"the price of the {role} model {model!r} is below 0")
 
 
 def warn_cleartext(upstream: str) -> None:
