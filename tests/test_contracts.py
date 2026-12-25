@@ -81,6 +81,29 @@ def test_contract_roundtrip_keeps_tools_patterns_and_output_format(tmp_path) -> 
     assert AgentContract.from_yaml(path) == original
 
 
+def test_contract_roundtrip_keeps_required_tools_and_workflow(tmp_path) -> None:
+    original = AgentContract.model_validate(
+        {
+            "name": "flow-agent",
+            "tasks": [{"id": "t1", "description": "Refund", "required_tools": ["refund"]}],
+            "workflow": {
+                "nodes": [
+                    {"id": "plan", "kind": "llm", "min_latency_ms": 300},
+                    {"id": "pay", "kind": "tool", "tool": "refund"},
+                ],
+                "edges": [["plan", "pay"]],
+                "start": "plan",
+                "end": ["pay"],
+                "max_steps": 4,
+            },
+        }
+    )
+    path = tmp_path / "contract.yaml"
+    original.to_yaml(path)
+
+    assert AgentContract.from_yaml(path) == original
+
+
 def test_scenario_defaults() -> None:
     s = Scenario(
         id="s1",

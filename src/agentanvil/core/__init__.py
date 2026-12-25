@@ -33,17 +33,20 @@ from agentanvil.core.traces import (
     ToolCallStep,
     Trace,
 )
+from agentanvil.core.workflow import CostFunction, NodeKind, Workflow, WorkflowNode
 
 __all__ = [
     "AgentContract",
     "Constraints",
     "ContractDiagnostics",
+    "CostFunction",
     "Diagnostic",
     "DiagnosticLevel",
     "ErrorStep",
     "EvalResult",
     "InterAgentStep",
     "LLMCallStep",
+    "NodeKind",
     "OracleType",
     "PolicyCheck",
     "PromptSuggestion",
@@ -61,5 +64,7 @@ __all__ = [
     "Task",
     "ToolCallStep",
     "Trace",
+    "Workflow",
+    "WorkflowNode",
     "check_contract",
 ]

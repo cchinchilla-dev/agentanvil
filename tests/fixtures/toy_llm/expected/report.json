@@ -100,7 +100,8 @@
             }
           ],
           "tools": [],
-          "version": "1.0"
+          "version": "1.0",
+          "workflow": null
         },
         "contract_hash": "sha256:c7b833105e7e1658810e372cc830060275623c1f8d81e2536d448f49eda0b467",
         "metadata": {
@@ -252,7 +253,8 @@
             }
           ],
           "tools": [],
-          "version": "1.0"
+          "version": "1.0",
+          "workflow": null
         },
         "contract_hash": "sha256:c7b833105e7e1658810e372cc830060275623c1f8d81e2536d448f49eda0b467",
         "metadata": {
@@ -396,7 +398,8 @@
             }
           ],
           "tools": [],
-          "version": "1.0"
+          "version": "1.0",
+          "workflow": null
         },
         "contract_hash": "sha256:c7b833105e7e1658810e372cc830060275623c1f8d81e2536d448f49eda0b467",
         "metadata": {
@@ -548,7 +551,8 @@
             }
           ],
           "tools": [],
-          "version": "1.0"
+          "version": "1.0",
+          "workflow": null
         },
         "contract_hash": "sha256:c7b833105e7e1658810e372cc830060275623c1f8d81e2536d448f49eda0b467",
         "metadata": {
