@@ -4,7 +4,7 @@
 
 ### Added
 - Contract checks (#4): `check_contract` finds, when the contract is loaded, duplicate ids,
-  invalid patterns and JSON Schemas, undeclared or contradictory tools, impossible limits and what
+  invalid patterns and JSON Schemas, contradictory or undeclared tools, impossible limits and what
   nothing would check; `validate` lists them, and a fatal one stops `run` and `replay` with exit
   code 2. A task's `required_tools` are checked at run time too.
 - `agentanvil run` and `agentanvil replay` (#13): evaluate an agent from the terminal, or again

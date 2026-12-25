@@ -1,8 +1,8 @@
 """Static checks of an `AgentContract`, at load time: what no run could score as the contract means.
 
 `check_contract` never raises. Each problem is a `Diagnostic`: ``fatal`` when the
-contract contradicts itself, names what it does not declare or cannot be scored,
-``warning`` when part of it would be ignored, and ``info`` for a default worth knowing.
+contract contradicts itself or cannot be scored, ``warning`` when part of it would be
+ignored or names a tool it does not declare, and ``info`` for a default worth knowing.
 """
 
 from __future__ import annotations
@@ -34,8 +34,8 @@ class Diagnostic(BaseModel):
     refs: list[str] = Field(default_factory=list)  # ids of the policies, tasks, tools or limits
 
     def __str__(self) -> str:
-        refs = f" ({', '.join(self.refs)})" if self.refs else ""
-        return f"[{self.level}] {self.check}: {self.message}{refs}"
+        refs = ", ".join(r.encode("unicode_escape").decode() for r in self.refs)
+        return f"[{self.level}] {self.check}: {self.message}" + (f" ({refs})" if refs else "")
 
 
 class ContractDiagnostics(BaseModel):
@@ -78,25 +78,26 @@ def _duplicate_ids(contract: AgentContract) -> Found:
 def _invalid_patterns(contract: AgentContract) -> Found:
     rules = [p for p in contract.policies if p.check is PolicyCheck.RULE]
     owned = [(p.pattern, f"policy {p.id!r}", p.id) for p in rules]
-    owned += [(t.output_pattern, f"task {t.id!r}'s output_pattern", t.id) for t in contract.tasks]
+    owned += [(t.output_pattern, f"output_pattern of task {t.id!r}", t.id) for t in contract.tasks]
     numbered = enumerate(contract.constraints.forbidden_patterns, start=1)
     owned += [(p, f"forbidden pattern {n}", "forbidden_patterns") for n, p in numbered]
     for pattern, owner, ref in owned:
         try:
             re.compile(pattern or "")
-        except re.error as exc:
+        except (re.error, OverflowError) as exc:
             message = f"{owner} is not a valid regular expression: {exc}"
             yield _say(_FATAL, "invalid_pattern", message, ref)
 
 
 def _invalid_schemas(contract: AgentContract) -> Found:
-    owned = [(t.output_schema, f"task {t.id!r}'s output_schema", t.id) for t in contract.tasks]
-    owned += [(t.parameters, f"tool {t.name!r}'s parameters", t.name) for t in contract.tools]
+    owned = [(t.output_schema, f"output_schema of task {t.id!r}", t.id) for t in contract.tasks]
+    owned += [(t.parameters, f"parameters of tool {t.name!r}", t.name) for t in contract.tools]
     for schema, owner, ref in owned:
         try:
             validator_for(schema or {}, default=Draft202012Validator).check_schema(schema or {})
-        except SchemaError as exc:
-            message = f"{owner} is not a valid JSON Schema: {exc.message}"
+        except (SchemaError, TypeError, AttributeError, OverflowError) as exc:
+            detail = exc.message if isinstance(exc, SchemaError) else str(exc)
+            message = f"{owner} is not a valid JSON Schema: {detail}"
             yield _say(_FATAL, "invalid_schema", message, ref)
 
 
@@ -106,12 +107,12 @@ def _undeclared_tools(contract: AgentContract) -> Found:
         return
     for name in contract.constraints.allowed_tools:
         if name not in declared:
-            yield _say(_FATAL, "undeclared_tool", f"allowed tool {name!r} is not in tools", name)
+            yield _say(_WARNING, "undeclared_tool", f"allowed tool {name!r} is not in tools", name)
     for task in contract.tasks:
         for name in task.required_tools:
             if name not in declared:
                 message = f"task {task.id!r} requires tool {name!r}, which is not in tools"
-                yield _say(_FATAL, "undeclared_tool", message, task.id, name)
+                yield _say(_WARNING, "undeclared_tool", message, task.id, name)
 
 
 def _tool_contradictions(contract: AgentContract) -> Found:
@@ -146,7 +147,8 @@ def _invalid_limits(contract: AgentContract) -> Found:
 def _unchecked_tasks(contract: AgentContract) -> Found:
     rules = any(p.check is PolicyCheck.RULE and p.pattern for p in contract.policies)
     for task in contract.tasks:
-        checked = task.output_schema or task.output_pattern or task.required_tools or rules
+        formatted = task.output_schema is not None or task.output_pattern is not None
+        checked = formatted or task.required_tools or rules
         if task.oracle is OracleType.RULE and not checked:
             message = (
                 f"task {task.id!r} is for rules to check, but it has no output_schema, "

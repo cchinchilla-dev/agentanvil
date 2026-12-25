@@ -65,12 +65,28 @@ def test_an_empty_contract_has_nothing_to_report() -> None:
             ("fatal", "invalid_schema", ["lookup"]),
         ),
         (
+            {"constraints": {"forbidden_patterns": ["a{4294967295}"]}},
+            ("fatal", "invalid_pattern", ["forbidden_patterns"]),
+        ),
+        (
+            {"tasks": [task(output_schema={"$schema": []})]},
+            ("fatal", "invalid_schema", ["answer"]),
+        ),
+        (
+            {"tools": [{**TOOL, "parameters": {"$schema": 1}}]},
+            ("fatal", "invalid_schema", ["lookup"]),
+        ),
+        (
+            {"tasks": [task(output_schema={"pattern": "a{4294967295}"})]},
+            ("fatal", "invalid_schema", ["answer"]),
+        ),
+        (
             {"tools": [TOOL], "constraints": {"allowed_tools": ["lookup", "refund"]}},
-            ("fatal", "undeclared_tool", ["refund"]),
+            ("warning", "undeclared_tool", ["refund"]),
         ),
         (
             {"tools": [TOOL], "tasks": [task(oracle="llm", required_tools=["refund"])]},
-            ("fatal", "undeclared_tool", ["answer", "refund"]),
+            ("warning", "undeclared_tool", ["answer", "refund"]),
         ),
         (
             {
@@ -139,6 +155,8 @@ def test_each_check_finds_its_problem(
     [
         {"tasks": [task(oracle="rule", output_pattern="ok")]},
         {"tasks": [task(oracle="rule", output_schema={"type": "object"})]},
+        {"tasks": [task(oracle="rule", output_schema={})]},
+        {"tasks": [task(oracle="rule", output_pattern="")]},
         {"tools": [TOOL], "tasks": [task(oracle="rule", required_tools=["lookup"])]},
         {
             "tasks": [task(oracle="rule")],
@@ -184,7 +202,7 @@ def test_every_problem_is_found_in_a_fixed_order() -> None:
         "rule_without_pattern",
         "no_success_criteria",
     ]
-    assert len(result.fatal) == 6
+    assert len(result.fatal) == 5
     assert result.has_fatal
     assert result == check_contract(contract(**fields))
 
@@ -196,3 +214,10 @@ def test_a_diagnostic_reads_as_one_line() -> None:
         "[warning] not_scored_yet: task 'answer' is for a human or a metric to check, "
         "which this release does not do (answer)"
     )
+
+
+def test_a_reference_with_a_line_break_stays_on_one_line() -> None:
+    [diagnostic] = check_contract(contract(tasks=[task(id="a\nb"), task(id="a\nb")])).diagnostics
+    assert diagnostic.refs == ["a\nb"]
+    assert "\n" not in str(diagnostic)
+    assert str(diagnostic).endswith("(a\\nb)")
