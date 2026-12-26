@@ -111,3 +111,27 @@ output tokens: `check_contract(contract, cost_fn=...)` in Python, or `validate -
 command line. `run` and `replay` check the workflow without prices.
 
 A contract without `workflow` gets none of these checks, and its contract hash stays the same.
+
+### Joint check
+
+The checks above look at each limit on its own, so two limits can each be met by a different run
+while no single run meets both. When none of them is fatal, a solver asks whether one run meets
+the limits together, and, for each task with `required_tools`, whether one run meets the limits
+and calls each of those tools. The limits are `max_latency_ms`, `max_tool_calls`, `max_steps`, and
+`max_cost_per_interaction_usd` only when the LLM steps have prices (`cost_fn` or `--model`).
+Policies and `success_criteria` are not part of it. It needs the `analysis` extra:
+
+```bash
+pip install "agentanvil[analysis]"
+```
+
+| Check | Level | Finds |
+|---|---|---|
+| `joint_infeasible` | fatal | No run meets a set of limits and required tools together; the diagnostic names a minimal set that clashes: without any one of its clauses, some run exists |
+| `joint_check_undecided` | warning | The solver gave no answer within 10 seconds, shared by all the checks of the contract |
+| `joint_check_skipped` | info | The extra is not installed |
+
+The check runs only when there are at least two clauses to combine, and not after another fatal
+diagnostic, which it would only restate. Two tasks with the same clash give one diagnostic. Runs
+are followed as far as the shortest run that calls every required tool can need, since no step
+takes less than nothing, so a run longer than `max_steps` can still be named as the reason.

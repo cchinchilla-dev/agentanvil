@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import sys
 from decimal import Decimal
+from importlib.util import find_spec
 from typing import Any
 
 import pytest
@@ -54,7 +56,8 @@ def test_a_contract_without_a_workflow_keeps_its_hash() -> None:
 
 def test_a_workflow_within_every_limit_has_nothing_to_report() -> None:
     limits = {"max_latency_ms": 5000, "max_tool_calls": 3, "max_cost_per_interaction_usd": 1}
-    assert found({**FLOW, "max_steps": 10}, cost_fn=priced, constraints=limits) == []
+    skipped = [] if find_spec("z3") else [("info", "joint_check_skipped", [])]
+    assert found({**FLOW, "max_steps": 10}, cost_fn=priced, constraints=limits) == skipped
 
 
 @pytest.mark.parametrize(
@@ -167,3 +170,13 @@ def test_a_start_that_is_also_an_end_is_a_run_of_one_step() -> None:
 def test_a_negative_minimum_or_an_unknown_kind_does_not_load(flow: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         AgentContract.model_validate({"name": "agent", "workflow": flow})
+
+
+def test_without_the_solver_the_check_is_skipped_with_a_hint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(sys.modules, "z3", None)
+    assert found(tasks=[task("refund")], constraints={"max_latency_ms": 1500}) == [
+        ("info", "joint_check_skipped", [])
+    ]
+    assert found(constraints={"max_latency_ms": 1500}) == []

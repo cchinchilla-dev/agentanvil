@@ -23,7 +23,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           enable-cache: true
-      - run: uv sync --group dev --extra agentloom
+      - run: uv sync --group dev --extra agentloom --extra analysis
       - run: uv run ruff check src/ tests/
       - run: uv run ruff format --check src/ tests/
       - run: uv run mypy src/
@@ -57,7 +57,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           enable-cache: true
-      - run: uv sync --group dev --extra agentloom
+      - run: uv sync --group dev --extra agentloom --extra analysis
       - run: uv run pytest --cov=agentanvil --cov-report=term-missing
 
   version-linearity:

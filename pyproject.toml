@@ -46,10 +46,11 @@ stats = ["scipy>=1.12", "statsmodels>=0.14", "krippendorff>=0.6"]
 replication = ["sigstore>=3.0", "cyclonedx-python-lib>=7.0"]
 security = ["presidio-analyzer>=2.2", "detect-secrets>=1.5"]
 cicd = ["sarif-om>=1.0"]
+analysis = ["z3-solver>=4.12"]
 
 # Convenience bundle covering every optional extra
 all = [
-    "agentanvil[agentloom,docker,viz,stats,replication,security,cicd]",
+    "agentanvil[agentloom,docker,viz,stats,replication,security,cicd,analysis]",
 ]
 
 [dependency-groups]
@@ -125,3 +126,7 @@ python_version = "3.11"
 strict = true
 warn_return_any = true
 warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+module = ["z3"]
+ignore_missing_imports = true
