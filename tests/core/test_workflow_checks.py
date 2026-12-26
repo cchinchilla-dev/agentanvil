@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from decimal import Decimal
+from importlib.util import find_spec
 from typing import Any
 
 import pytest
@@ -55,7 +56,8 @@ def test_a_contract_without_a_workflow_keeps_its_hash() -> None:
 
 def test_a_workflow_within_every_limit_has_nothing_to_report() -> None:
     limits = {"max_latency_ms": 5000, "max_tool_calls": 3, "max_cost_per_interaction_usd": 1}
-    assert found({**FLOW, "max_steps": 10}, cost_fn=priced, constraints=limits) == []
+    skipped = [] if find_spec("z3") else [("info", "joint_check_skipped", [])]
+    assert found({**FLOW, "max_steps": 10}, cost_fn=priced, constraints=limits) == skipped
 
 
 @pytest.mark.parametrize(
