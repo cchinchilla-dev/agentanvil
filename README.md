@@ -133,6 +133,10 @@ agentanvil proxy --log-dir recordings
 # http://127.0.0.1:8090/s/<session>/agent/v1 as the agent's base URL
 ```
 
+## Analyzer (unreleased)
+
+`agentanvil.analyzer.analyze_agent` reads an agent's code without running it and returns its framework, prompts, tools and entry point. Details in [docs/analyzer.md](docs/analyzer.md).
+
 ## Reports (unreleased)
 
 `agentanvil.reporter.render` writes an evaluation as JSON, for CI and other tools, or as Markdown to paste in a pull request. Details in [docs/reports.md](docs/reports.md).
@@ -152,7 +156,7 @@ AgentAnvil
 ├── Record/Replay  — deterministic replay envelope for LLM responses                    available
 │                    transport proxy: any runtime, at the HTTP boundary                 unreleased
 │                    suites recorded and replayed offline through the proxy             unreleased
-├── Analyzer       — static analysis of agent code (AST, no LLM required)               planned (#5)
+├── Analyzer       — static analysis of agent code (AST, no LLM required)               unreleased
 ├── Generator      — test scenarios from contract + agent profile                       planned (#6)
 ├── Evaluator      — objective oracle: run measures + contract checks, no LLM           unreleased
 │                    pass^k and flaky scenarios over repeated runs                      unreleased
