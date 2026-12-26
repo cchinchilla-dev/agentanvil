@@ -82,8 +82,38 @@ def test_extract_prompts_deduplicated_by_source_position() -> None:
         ),
         ("bad_prompt = 'unbalanced {'\n", [(1, "bad_prompt", "unbalanced {", [])]),
         ("title = 'Not a prompt'\nempty_prompt = '  '\nn_prompt = 3\n", []),
+        ("alias = system_prompt = 'Hi {q}'\n", [(1, "system_prompt", "Hi {q}", ["q"])]),
+        (
+            "price_prompt = '{amount:{width}.{precision}f}'\n",
+            [
+                (
+                    1,
+                    "price_prompt",
+                    "{amount:{width}.{precision}f}",
+                    ["amount", "width", "precision"],
+                )
+            ],
+        ),
+        (
+            "t = [PromptTemplate.from_template('{a}'), PromptTemplate.from_template('{b}')]\n",
+            [(1, None, "{a}", ["a"]), (1, None, "{b}", ["b"])],
+        ),
+        (
+            "j = PromptTemplate(template='Hi {{ name }}', template_format='jinja2')\n",
+            [(1, "j", "Hi {{ name }}", ["name"])],
+        ),
     ],
-    ids=["class attribute", "instance attribute", "annotated", "unbalanced braces", "not prompts"],
+    ids=[
+        "class attribute",
+        "instance attribute",
+        "annotated",
+        "unbalanced braces",
+        "not prompts",
+        "chained assignment",
+        "nested format spec",
+        "two on one line",
+        "jinja2 format",
+    ],
 )
 def test_prompt_names_and_their_fields(
     code: str, found: list[tuple[int, str | None, str, list[str]]]
@@ -107,24 +137,62 @@ def test_tool_shapes_it_does_not_recognise_are_left_out() -> None:
 def test_positional_tool_arguments_and_schema_types() -> None:
     code = (
         "Tool('search', run, 'Search the web')\n"
-        "@x.tool\n"
-        "async def plan(self, steps: list[str], *, notes: dict | None = None, depth: Custom): ...\n"
+        "StructuredTool.from_function(run, None, 'lookup', 'Look it up')\n"
+        "StructuredTool.from_function(func=None, coroutine=self.fetch, description='Fetch')\n"
+        "class Agent:\n"
+        "    @x.tool\n"
+        "    async def plan(me, steps: list[str], *, notes: dict | None = None,\n"
+        "                   depth: Custom): ...\n"
     )
-    first, second = extract_tools(ast.parse(code), "agent.py")
-    assert (first.name, first.description) == ("search", "Search the web")
-    assert second.parameters == {
+    search, lookup, fetch, plan = extract_tools(ast.parse(code), "agent.py")
+    assert [(t.name, t.description) for t in (search, lookup, fetch)] == [
+        ("search", "Search the web"),
+        ("lookup", "Look it up"),
+        ("fetch", "Fetch"),
+    ]
+    assert plan.parameters == {
         "type": "object",
         "properties": {"steps": {"type": "array"}, "notes": {}, "depth": {}},
         "required": ["steps", "depth"],
     }
 
 
-def test_the_entry_point_needs_main_and_a_main_guard(tmp_path: Path) -> None:
+def test_only_a_method_drops_its_first_argument() -> None:
+    code = (
+        "@tool\ndef free(self: str, cls: int): ...\n"
+        "class A:\n"
+        "    @staticmethod\n    @tool\n    def fixed(self: str): ...\n"
+        "    @tool\n    def bound(self, cls: int): ...\n"
+    )
+    found = extract_tools(ast.parse(code), "agent.py")
+    assert [(t.name, t.parameters and t.parameters["required"]) for t in found] == [
+        ("free", ["self", "cls"]),
+        ("fixed", ["self"]),
+        ("bound", ["cls"]),
+    ]
+
+
+def test_parameters_a_tool_cannot_hold_are_dropped_but_the_tool_is_kept() -> None:
+    code = "{'name': 'lookup', 'parameters': {1: 'x'}}\n{'name': 7, 'parameters': {}}\n"
+    found = extract_tools(ast.parse(code), "agent.py")
+    assert [(t.name, t.parameters) for t in found] == [("lookup", None)]
+
+
+def test_the_entry_point_needs_main_and_a_main_guard_that_uses_it(tmp_path: Path) -> None:
     assert analyze_agent(FIXTURES / "langchain_agent").entry_point == "agent.py:main"
-    guards = "if DEBUG: main()\nif __name__ == 'other': main()\n"
-    (tmp_path / "a.py").write_text("def main(): ...\n" + guards)
-    (tmp_path / "b.py").write_text("if '__main__' == __name__:\n    run()\n")
+    guards = "if DEBUG: main()\nif __name__ == 'other': main()\nif __name__ == '__main__': run()\n"
+    deep = "if " + "+".join(["0"] * 2000) + " == 0: main()\n"
+    (tmp_path / "a.py").write_text("def main(): ...\n" + guards + deep)
+    (tmp_path / "b.py").write_text("if '__main__' == __name__:\n    main()\n")
     assert analyze_agent(tmp_path).entry_point is None
+
+
+def test_the_first_entry_point_by_full_path_wins_and_may_be_async(tmp_path: Path) -> None:
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "z.py").write_text("def main(): ...\nif __name__ == '__main__': main()\n")
+    async_main = "async def main(): ...\nif '__main__' == __name__: anyio.run(main)\n"
+    (tmp_path / "pkg" / "cli.py").write_text(async_main)
+    assert analyze_agent(tmp_path).entry_point == "pkg/cli.py:main"
 
 
 def test_the_walk_skips_virtualenvs_hidden_folders_links_and_unreadable_files(
@@ -148,6 +216,34 @@ def test_a_single_file_can_be_analyzed() -> None:
     profile = analyze_agent(str(FIXTURES / "raw_agent" / "agent.py"))
     assert profile.prompts[0].source_file == "agent.py"
     assert profile.agent_path.endswith("raw_agent/agent.py")
+
+
+def test_a_linked_path_is_an_analyzer_error(tmp_path: Path) -> None:
+    (tmp_path / "link").symlink_to(FIXTURES / "raw_agent")
+    with pytest.raises(AnalyzerError, match="symbolic link"):
+        analyze_agent(tmp_path / "link")
+
+
+def test_a_byte_order_mark_does_not_hide_a_file(tmp_path: Path) -> None:
+    (tmp_path / "agent.py").write_bytes(b"\xef\xbb\xbfX_PROMPT = 'kept'\n")
+    assert [p.text for p in analyze_agent(tmp_path).prompts] == ["kept"]
+
+
+def test_jinja_template_files_are_prompts(tmp_path: Path) -> None:
+    (tmp_path / "templates").mkdir()
+    (tmp_path / ".venv").mkdir()
+    jinja = "Answer {{ question }}{% for d in docs %} {{ d.text }}{% endfor %}"
+    (tmp_path / "templates" / "system.j2").write_text(jinja)
+    (tmp_path / "templates" / "broken.jinja").write_text("{% for %}")
+    (tmp_path / "templates" / "empty.jinja2").write_text("  ")
+    (tmp_path / "templates" / "latin.j2").write_bytes(b"\xe9")
+    (tmp_path / ".venv" / "dep.j2").write_text("{{ hidden }}")
+    profile = analyze_agent(tmp_path)
+    assert [(p.source_file, p.name, p.template_vars) for p in profile.prompts] == [
+        ("templates/broken.jinja", "broken", []),
+        ("templates/system.j2", "system", ["docs", "question"]),
+    ]
+    assert analyze_agent(tmp_path / "templates" / "system.j2").prompts[0].source_file == "system.j2"
 
 
 def test_a_missing_path_is_an_analyzer_error(tmp_path: Path) -> None:

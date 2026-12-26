@@ -3,8 +3,9 @@
 ## [Unreleased]
 
 ### Added
-- Analyzer (#5): `analyze_agent` reads an agent's code without importing or running it and returns
-  an `AgentProfile` with its framework, prompts, tools and entry point.
+- Analyzer (#5): `analyze_agent` reads an agent's code and Jinja templates without importing,
+  running or rendering them and returns an `AgentProfile` with its framework, prompts, tools and
+  entry point.
 - Contract workflow (#4): an optional `workflow` graph of LLM and tool steps; the contract checks
   find broken references, unreachable ends and required tools no run calls, and check each limit
   against the cheapest run, with prices from `validate --model`.
