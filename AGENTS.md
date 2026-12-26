@@ -27,7 +27,7 @@ Project rules for contributors and AI coding assistants. Any assistant that read
 
 **Portability**: AgentAnvil must remain operable without AgentLoom. CI runs the test matrix without extras and the whole suite once more with the `agentloom` and `analysis` extras. A LangChain quickstart using `DirectBackend` must complete in under 10 minutes for a new user. Do not introduce hard dependencies on AgentLoom in core modules.
 
-**Errors**: domain errors subclass `AgentAnvilError` (`BackendError`, `RunnerError`, `RecordingError`, `ContractValidationError`). No bare `ValueError` / `KeyError` for framework-level failures.
+**Errors**: domain errors subclass `AgentAnvilError` (`BackendError`, `RunnerError`, `RecordingError`, `ContractValidationError`, `AnalyzerError`). No bare `ValueError` / `KeyError` for framework-level failures.
 
 **Commits**: Conventional-Commits with scope (`feat(backends): …`, `fix(runner): …`, `test(core): …`). Imperative, lowercase after the colon, single-line subject. The PR title becomes the squash-merge commit on `main`, so the same rule applies to PR titles. Release commits are the one exception: exactly `bump version to X.Y.Z`, with no type or scope, because `auto-tag.yml` only tags commits that start with that prefix. Squash merge only.
 
@@ -51,10 +51,11 @@ Implemented (0.1.x):
 - `evaluator/` — objective layer: `evaluate_objective` measures a `RunRecord` and checks it against the contract (`_checks.py`); result models in `results.py`; LLM-judge layer: `SingleJudge` (`llm_judge.py`, rubrics in `_rubrics.py`, verdict models in `judge_types.py`); `repeated.py` summarises repeated runs (pass rate, pass^k, flaky scenarios)
 - `pipeline/` — `run_scenarios` takes each scenario and repeat through a `Runner`, both evaluation layers and `verdict` (`verdict.py`) to a `RunOutcome`, with pass^k over the suite in a `SuiteResult` (`results.py`); settings, contract hash and run ids in `config.py`; scenario sets in `scenarios.py`; golden-report normalisation in `compare.py`; `ProxyBoundary` (`llm_boundary.py`, judge sessions in `judge_sessions.py`, the proxy and its sessions in `proxy_sessions.py`, manifest and costs in `recording.py`) records or replays the agent's and the judge's LLM calls through the transport proxy
 - `reporter/` — `render` writes a `SuiteResult` as JSON (`json_reporter.py`), Markdown (`markdown_reporter.py`) or HTML (`html_reporter.py`, Jinja2 template in `templates/`); what the readable two share, untrusted text included, is in `_text.py`; see [docs/reports.md](docs/reports.md)
+- `analyzer/` — `analyze_agent` reads an agent's code with `ast`, never importing it, into an `AgentProfile` (`profile.py`): framework (`framework.py`), prompts and entry point (`ast_walker.py`), tools (`_tools.py`); see [docs/analyzer.md](docs/analyzer.md)
 - `exceptions.py` — `AgentAnvilError` hierarchy
 - `cli/main.py` — Typer CLI (`version`, `validate`, `run`, `replay`, `proxy`); what `run` and `replay` share is in `cli/_helpers.py`
 
-Planned (0.2.0, roadmap #18): analyzer (#5), generator (#6), `DockerRunner` (#7). K8sRunner comes later.
+Planned (0.2.0, roadmap #18): generator (#6), `DockerRunner` (#7). K8sRunner comes later.
 
 ## Observability contract
 

@@ -2,7 +2,7 @@
 
 Mirrors the shape of `agentloom.exceptions` so consumers can write a single
 ``except AgentAnvilError`` clause to catch any framework error. Concrete
-subclasses are domain-scoped: backends, runner, record/replay, contract.
+subclasses are domain-scoped: backends, runner, record/replay, contract, analyzer.
 """
 
 from __future__ import annotations
@@ -82,3 +82,7 @@ class ReplayDivergenceError(RecordingError):
 
 class ContractValidationError(AgentAnvilError):
     """Raised when an `AgentContract` fails validation."""
+
+
+class AnalyzerError(AgentAnvilError):
+    """Raised when the analyzer cannot read an agent, such as a path that does not exist."""
