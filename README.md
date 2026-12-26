@@ -144,7 +144,7 @@ AgentAnvil
 ├── Contracts      — formal model of expected agent behaviour (YAML ↔ Pydantic)        available
 │                    static checks: contradictions, dangling references                 unreleased
 │                    workflow graph: each limit against the cheapest run                unreleased
-│                    solver-backed consistency of all clauses together                  unreleased
+│                    solver-backed: limits and required tools together                  unreleased
 ├── Backends       — LLMBackend boundary: DirectBackend                                 available
 │                    AgentLoomBackend                                                   available
 ├── Runner         — SubprocessRunner                                                   available

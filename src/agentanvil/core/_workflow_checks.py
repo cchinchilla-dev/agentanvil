@@ -56,7 +56,7 @@ def workflow_checks(
     yield from found
     if joint and not any(d.level is _FATAL for d in found):
         limits = [(name, limit, weight) for name, limit, weight, _ in checked]
-        yield from joint_checks(contract, paths, limits, flow.max_steps)
+        yield from joint_checks(contract, paths, limits)
 
 
 def _references(flow: Workflow) -> Found:

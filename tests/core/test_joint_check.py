@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from agentanvil.core import AgentContract, check_contract
+from agentanvil.core import AgentContract, _joint_check, check_contract
 from tests.core.test_workflow_checks import FLOW, found, priced, task
 
 z3 = pytest.importorskip("z3")
@@ -59,6 +59,25 @@ def test_a_cycle_needed_for_two_required_tools_counts_against_max_steps() -> Non
     ]
 
 
+def test_a_low_max_steps_is_named_with_the_tool_only_a_longer_run_calls() -> None:
+    flow = {
+        "nodes": [
+            {"id": "s", "kind": "llm"},
+            {"id": "a", "kind": "llm"},
+            {"id": "b", "kind": "tool", "tool": "refund"},
+            {"id": "c", "kind": "llm"},
+            {"id": "e", "kind": "llm"},
+        ],
+        "edges": [["s", "e"], ["s", "a"], ["a", "b"], ["b", "c"], ["c", "e"]],
+        "start": "s",
+        "end": ["e"],
+        "max_steps": 2,
+    }
+    assert ("fatal", "joint_infeasible", ["max_steps", "t", "refund"]) in found(
+        flow, tasks=[task("refund")]
+    )
+
+
 def test_without_max_steps_the_run_is_unrolled_far_enough_for_every_required_tool() -> None:
     assert found(tasks=[LOOK_AND_PAY], constraints={"max_latency_ms": 2500}) == []
     assert found(tasks=[LOOK_AND_PAY], constraints={"max_latency_ms": 2000}) == [
@@ -109,3 +128,10 @@ def test_an_undecided_solver_is_a_warning(monkeypatch: pytest.MonkeyPatch) -> No
     assert found(tasks=[task("refund")], constraints={"max_latency_ms": 1500}) == [
         ("warning", "joint_check_undecided", [])
     ]
+
+
+def test_the_checks_share_one_time_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(_joint_check, "BUDGET_S", 0.0)
+    tasks = [task("refund"), {**task("lookup"), "id": "u"}]
+    limits = {"max_latency_ms": 5000, "max_tool_calls": 3}
+    assert found(tasks=tasks, constraints=limits) == [("warning", "joint_check_undecided", [])] * 3

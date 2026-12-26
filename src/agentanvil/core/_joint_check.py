@@ -1,13 +1,15 @@
 """Whether one run of a contract's workflow meets its limits and a task's required tools together.
 
 The run is unrolled into at most ``K`` steps and each clause is tracked, so an unsatisfiable
-set names the clauses that clash. ``K`` covers the shortest such run, since no step takes less
-than nothing: a simple path up to each required tool's first call and on to an end, or
-``max_steps`` + 1 when that is smaller, so a run longer than ``max_steps`` can still be the reason.
+set names the clauses that clash. ``K`` is a simple path up to each required tool's first call
+and on to an end: since no step takes less than nothing, any set of clauses some run meets is met
+by a run that short, so the bound never takes the place of a clause such as ``max_steps``. All
+the checks share one time budget.
 """
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Iterator
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
@@ -20,11 +22,11 @@ if TYPE_CHECKING:
     from agentanvil.core._workflow_checks import _Paths
 
 Clause = tuple[str, Decimal, Callable[[WorkflowNode], Decimal]]  # limit name, limit, step weight
-_TIMEOUT_MS = 10_000
+BUDGET_S = 10.0  # for all the checks of one contract together
 
 
 def joint_checks(
-    contract: AgentContract, paths: _Paths, limits: list[Clause], max_steps: int | None
+    contract: AgentContract, paths: _Paths, limits: list[Clause]
 ) -> Iterator[Diagnostic]:
     """``joint_infeasible`` per distinct clash; nothing when no check has two clauses."""
     called = {paths.nodes[n].tool for n in paths.usable}
@@ -42,11 +44,17 @@ def joint_checks(
         yield say(DiagnosticLevel.INFO, "joint_check_skipped", message)
         return
     seen: set[frozenset[str]] = set()
+    deadline = time.monotonic() + BUDGET_S
     for task, tools in asks:
-        outcome, core = _solve(z3, paths, limits, max_steps, tools)
+        left_ms = int((deadline - time.monotonic()) * 1000)
+        outcome, core = (
+            _solve(z3, paths, limits, tools, left_ms) if left_ms > 0 else ("unknown", [])
+        )
         if outcome == "unknown":
             where = "the limits" if task is None else f"task {task.id!r}"
-            message = f"the solver could not tell in time whether {where} can be met together"
+            message = (
+                f"the solver could not tell in {BUDGET_S:g} s whether {where} can be met together"
+            )
             yield say(DiagnosticLevel.WARNING, "joint_check_undecided", message)
         elif outcome == "unsat" and frozenset(core) not in seen:
             seen.add(frozenset(core))
@@ -68,16 +76,15 @@ def _clash(task: Task | None, core: list[str]) -> Diagnostic:
 
 
 def _solve(
-    z3: Any, paths: _Paths, limits: list[Clause], max_steps: int | None, tools: list[str]
+    z3: Any, paths: _Paths, limits: list[Clause], tools: list[str], timeout_ms: int
 ) -> tuple[str, list[str]]:
     nodes = [n for n in paths.nodes if n in paths.usable]
     index = {n: i for i, n in enumerate(nodes)}
-    bound = len(nodes) * (len(tools) + 1)
-    k = bound if max_steps is None else min(bound, max_steps + 1)
+    k = len(nodes) * (len(tools) + 1)
     steps = [z3.Int(f"step_{i}") for i in range(k)]
     length = z3.Int("length")
     solver = z3.Solver()
-    solver.set("timeout", _TIMEOUT_MS)
+    solver.set("timeout", timeout_ms)
     solver.set("core.minimize", True)
     solver.add(length >= 1, length <= k, steps[0] == index[paths.start])
     solver.add(*[z3.And(s >= 0, s < len(nodes)) for s in steps])
