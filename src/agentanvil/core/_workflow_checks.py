@@ -1,7 +1,7 @@
 """Checks of a contract's workflow: its references, the steps it allows, the least each limit needs.
 
 Each limit is checked on its own, against the cheapest way from ``start`` to an ``end`` for
-that limit alone; whether one run can meet them all together is a joint check.
+that limit alone; when none fails, ``_joint_check`` asks whether one run meets them all together.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterator
 from decimal import Decimal
 from itertools import count
 
+from agentanvil.core._joint_check import joint_checks
 from agentanvil.core.contracts import AgentContract
 from agentanvil.core.diagnostics import Diagnostic, DiagnosticLevel, say
 from agentanvil.core.workflow import CostFunction, NodeKind, Workflow, WorkflowNode
@@ -22,10 +23,13 @@ _NEAR = Decimal("0.9")  # share of a limit from which the least a run needs is a
 
 Found = Iterator[Diagnostic]
 Weight = Callable[[WorkflowNode], Decimal]
+Checked = list[tuple[str, Decimal, Weight, str]]  # limit name, limit, step weight, unit
 
 
-def workflow_checks(contract: AgentContract, cost_fn: CostFunction | None) -> Found:
-    """The workflow's problems; nothing when the contract declares none."""
+def workflow_checks(
+    contract: AgentContract, cost_fn: CostFunction | None, *, joint: bool = True
+) -> Found:
+    """The workflow's problems; ``joint`` false (a fatal found elsewhere) skips the joint check."""
     flow = contract.workflow
     if flow is None:
         return
@@ -47,8 +51,12 @@ def workflow_checks(contract: AgentContract, cost_fn: CostFunction | None) -> Fo
         message = f"no end step can be reached from {flow.start!r} through the allowed steps"
         yield say(_FATAL, "unreachable_end", message, flow.start, *flow.end)
         return
-    yield from _required_tools(contract, paths)
-    yield from _limits(contract, flow, paths, cost_fn)
+    checked = _checked(contract, flow, cost_fn)
+    found = [*_required_tools(contract, paths), *_limits(contract, paths, checked, cost_fn)]
+    yield from found
+    if joint and not any(d.level is _FATAL for d in found):
+        limits = [(name, limit, weight) for name, limit, weight, _ in checked]
+        yield from joint_checks(contract, paths, limits, flow.max_steps)
 
 
 def _references(flow: Workflow) -> Found:
@@ -83,11 +91,10 @@ def _required_tools(contract: AgentContract, paths: _Paths) -> Found:
                 yield say(_FATAL, "required_tool_off_graph", message, task.id, name)
 
 
-def _limits(
-    contract: AgentContract, flow: Workflow, paths: _Paths, cost_fn: CostFunction | None
-) -> Found:
+def _checked(contract: AgentContract, flow: Workflow, cost_fn: CostFunction | None) -> Checked:
+    """Each limit a run's steps can be weighed against: name, limit, step weight, unit."""
     limits = contract.constraints
-    checked: list[tuple[str, Decimal, Weight, str]] = []
+    checked: Checked = []
     if limits.max_latency_ms is not None and limits.max_latency_ms > 0:
         latency: Weight = lambda n: Decimal(n.min_latency_ms)  # noqa: E731
         checked.append(("max_latency_ms", Decimal(limits.max_latency_ms), latency, "{} ms"))
@@ -97,13 +104,23 @@ def _limits(
     if flow.max_steps is not None:
         checked.append(("max_steps", Decimal(flow.max_steps), lambda n: Decimal(1), "{} step{}"))
     cost = limits.max_cost_per_interaction_usd
-    if cost is not None and math.isfinite(cost) and cost >= 0:
-        if cost_fn is not None:
-            priced = _priced(cost_fn)
-            checked.append(("max_cost_per_interaction_usd", Decimal(str(cost)), priced, "${}"))
-        elif any(paths.nodes[i].kind is NodeKind.LLM for i in paths.usable):
-            message = "the workflow's LLM steps have no price, so the cheapest run is not checked"
-            yield say(_INFO, "cost_not_checked", message, "max_cost_per_interaction_usd")
+    if _capped(cost) and cost_fn is not None:
+        priced = _priced(cost_fn)
+        checked.append(("max_cost_per_interaction_usd", Decimal(str(cost)), priced, "${}"))
+    return checked
+
+
+def _capped(cost: float | None) -> bool:
+    return cost is not None and math.isfinite(cost) and cost >= 0
+
+
+def _limits(
+    contract: AgentContract, paths: _Paths, checked: Checked, cost_fn: CostFunction | None
+) -> Found:
+    llm = any(paths.nodes[i].kind is NodeKind.LLM for i in paths.usable)
+    if _capped(contract.constraints.max_cost_per_interaction_usd) and cost_fn is None and llm:
+        message = "the workflow's LLM steps have no price, so the cheapest run is not checked"
+        yield say(_INFO, "cost_not_checked", message, "max_cost_per_interaction_usd")
     for name, limit, weight, unit in checked:
         least, path = paths.cheapest(weight)
         shown = unit.format(_plain(least), "" if least == 1 else "s")

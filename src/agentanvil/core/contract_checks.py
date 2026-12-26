@@ -33,7 +33,10 @@ def check_contract(
     the cheapest run is not checked against ``max_cost_per_interaction_usd``.
     """
     found = [d for check in _CHECKS for d in check(contract)]
-    return ContractDiagnostics(diagnostics=[*found, *workflow_checks(contract, cost_fn)])
+    joint = not any(d.level is _FATAL for d in found)
+    return ContractDiagnostics(
+        diagnostics=[*found, *workflow_checks(contract, cost_fn, joint=joint)]
+    )
 
 
 Found = Iterator[Diagnostic]

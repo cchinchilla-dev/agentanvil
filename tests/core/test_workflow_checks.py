@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from decimal import Decimal
 from typing import Any
 
@@ -167,3 +168,13 @@ def test_a_start_that_is_also_an_end_is_a_run_of_one_step() -> None:
 def test_a_negative_minimum_or_an_unknown_kind_does_not_load(flow: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         AgentContract.model_validate({"name": "agent", "workflow": flow})
+
+
+def test_without_the_solver_the_check_is_skipped_with_a_hint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(sys.modules, "z3", None)
+    assert found(tasks=[task("refund")], constraints={"max_latency_ms": 1500}) == [
+        ("info", "joint_check_skipped", [])
+    ]
+    assert found(constraints={"max_latency_ms": 1500}) == []

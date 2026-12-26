@@ -25,7 +25,7 @@ Project rules for contributors and AI coding assistants. Any assistant that read
 
 **Contracts**: the source of truth for what to test. Every module, current and planned (Generator, Evaluator, Reporter), derives its behaviour from the `AgentContract`.
 
-**Portability**: AgentAnvil must remain operable without AgentLoom. CI runs the test matrix without extras and the whole suite once more with the `agentloom` extra. A LangChain quickstart using `DirectBackend` must complete in under 10 minutes for a new user. Do not introduce hard dependencies on AgentLoom in core modules.
+**Portability**: AgentAnvil must remain operable without AgentLoom. CI runs the test matrix without extras and the whole suite once more with the `agentloom` and `analysis` extras. A LangChain quickstart using `DirectBackend` must complete in under 10 minutes for a new user. Do not introduce hard dependencies on AgentLoom in core modules.
 
 **Errors**: domain errors subclass `AgentAnvilError` (`BackendError`, `RunnerError`, `RecordingError`, `ContractValidationError`). No bare `ValueError` / `KeyError` for framework-level failures.
 
@@ -38,7 +38,7 @@ Project rules for contributors and AI coding assistants. Any assistant that read
 Implemented (0.1.x):
 - `core/contracts.py` — `AgentContract`, `Policy`, `Task`, `Constraints` — YAML ↔ Pydantic
 - `core/contract_checks.py` — `check_contract`: static diagnostics of a contract (contradictions, dangling references, what nothing checks); models in `diagnostics.py`; see [docs/contracts.md](docs/contracts.md)
-- `core/workflow.py` — `Workflow`: the optional graph of steps a run may take; `_workflow_checks.py` checks it and each limit against its cheapest run
+- `core/workflow.py` — `Workflow`: the optional graph of steps a run may take; `_workflow_checks.py` checks it and each limit against its cheapest run; `_joint_check.py` checks them together with Z3 (`analysis` extra)
 - `core/models.py` — shared types: `Scenario`, `EvalResult`, `ScoreBreakdown`
 - `core/traces.py` — `Trace` and typed `Step` records of an agent run
 - `core/run_record.py`, `core/report.py` — run metadata and report models

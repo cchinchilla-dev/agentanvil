@@ -6,6 +6,9 @@
 - Contract workflow (#4): an optional `workflow` graph of LLM and tool steps; the contract checks
   find broken references, unreachable ends and required tools no run calls, and check each limit
   against the cheapest run, with prices from `validate --model`.
+- Joint contract check (#4): with the new `analysis` extra, a solver checks that one run of the
+  workflow meets every limit and each task's required tools together, and names the clauses that
+  clash.
 - Contract checks (#4): `check_contract` finds, when the contract is loaded, duplicate ids,
   invalid patterns and JSON Schemas, contradictory or undeclared tools, impossible limits and what
   nothing would check; `validate` lists them, and a fatal one stops `run` and `replay` with exit

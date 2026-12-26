@@ -29,6 +29,9 @@ pip install agentanvil
 # AgentLoomBackend: AgentLoom's resilience, observability and budget
 pip install "agentanvil[agentloom]"
 
+# Joint check of a contract's limits and required tools, with the Z3 solver (unreleased)
+pip install "agentanvil[analysis]"
+
 # All optional extras
 pip install "agentanvil[all]"
 ```
@@ -141,7 +144,7 @@ AgentAnvil
 ├── Contracts      — formal model of expected agent behaviour (YAML ↔ Pydantic)        available
 │                    static checks: contradictions, dangling references                 unreleased
 │                    workflow graph: each limit against the cheapest run                unreleased
-│                    solver-backed consistency of all clauses together                  planned (#4)
+│                    solver-backed consistency of all clauses together                  unreleased
 ├── Backends       — LLMBackend boundary: DirectBackend                                 available
 │                    AgentLoomBackend                                                   available
 ├── Runner         — SubprocessRunner                                                   available
@@ -166,9 +169,11 @@ AgentAnvil
 ```
 agentanvil
 ├── pydantic, httpx, pyyaml, typer, rich, anyio
-└── [extra: agentloom]
-    └── agentloom
-        └── agentloom.contracts   (since AgentLoom 0.5.0 — shared types and observability names)
+├── [extra: agentloom]
+│   └── agentloom
+│       └── agentloom.contracts   (since AgentLoom 0.5.0 — shared types and observability names)
+└── [extra: analysis]
+    └── z3-solver
 ```
 
 `agentloom.contracts` is the typed boundary between AgentLoom (which emits OTel traces and Prometheus metrics) and AgentAnvil; `AgentLoomBackend` uses its stable types. Its design is tracked in [agentloom#159](https://github.com/cchinchilla-dev/agentloom/issues/159); the `agentloom` extra requires AgentLoom 0.5.0, the first release that ships it.
