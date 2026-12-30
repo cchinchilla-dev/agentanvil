@@ -82,11 +82,17 @@ def run(state: dict[str, object], args: list[str]) -> int:
     if image not in images.values():
         sys.stderr.write(f"Unable to find image '{image}' locally\n")
         return 125
-    command = [sys.executable if part == "python" else part for part in command]
-    command = [part.replace("/agent", volumes["/agent"], 1) for part in command]
+    command = [sys.executable if part == "python" else mounted(part, volumes) for part in command]
     env = {name: os.environ[name] for name in names if name in os.environ}
     os.chdir(volumes["/agent"])
     os.execve(command[0], command, env)
+
+
+def mounted(part: str, volumes: dict[str, str]) -> str:
+    """``part`` on the host, when it is a path inside the agent's mount."""
+    if part == "/agent" or part.startswith("/agent/"):
+        return volumes["/agent"] + part[len("/agent") :]
+    return part
 
 
 def save(state: dict[str, object]) -> None:
