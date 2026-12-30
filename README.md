@@ -133,6 +133,10 @@ agentanvil proxy --log-dir recordings
 # http://127.0.0.1:8090/s/<session>/agent/v1 as the agent's base URL
 ```
 
+## Run the agent in a container (unreleased)
+
+`agentanvil.runner.DockerRunner` runs the agent in a Docker container, on an image you give or build from your `Dockerfile`, pinned by its image id; the container has no network by default. Details in [docs/runner-docker.md](docs/runner-docker.md).
+
 ## Analyzer (unreleased)
 
 `agentanvil.analyzer.analyze_agent` reads an agent's code without running it and returns its framework, prompts, tools and entry point; `agentanvil analyze agent.py` prints them as JSON. Details in [docs/analyzer.md](docs/analyzer.md).
@@ -156,7 +160,8 @@ AgentAnvil
 ├── Backends       — LLMBackend boundary: DirectBackend                                 available
 │                    AgentLoomBackend                                                   available
 ├── Runner         — SubprocessRunner                                                   available
-│                    DockerRunner (#7); K8sRunner later                                 planned
+│                    DockerRunner: a container on an image pinned by its id             unreleased
+│                    K8sRunner                                                          planned
 ├── Record/Replay  — deterministic replay envelope for LLM responses                    available
 │                    transport proxy: any runtime, at the HTTP boundary                 unreleased
 │                    suites recorded and replayed offline through the proxy             unreleased

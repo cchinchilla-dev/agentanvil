@@ -1,0 +1,85 @@
+# DockerRunner — the agent in a container, on a pinned image
+
+`agentanvil.runner.DockerRunner` runs the agent under test in a Docker
+container. It speaks the same [runner protocol](runner-protocol.md) as
+`SubprocessRunner`, so the pipeline takes either. What it adds is a fixed
+environment: every run uses the same image, named by its image id, and each
+`RunnerResult` records that id in `image_digest`.
+
+It drives the `docker` CLI, so it needs Docker (or a compatible CLI, such as
+Colima's or Podman's) on the `PATH`, and no Python package beyond AgentAnvil.
+`DOCKER_HOST` and the CLI's context work as usual.
+
+```python
+from pathlib import Path
+
+from agentanvil.runner import DockerRunner
+
+runner = DockerRunner(image="python:3.12-slim")                  # an existing image
+runner = DockerRunner(dockerfile=Path("agent/Dockerfile"))       # or one you build
+
+result = await runner.run(
+    agent_path=Path("agent/agent.py"),
+    scenario_json='{"scenario_id": "s1", "inputs": {"input": "hi"}}',
+    timeout_ms=60_000,
+)
+print(result.image_digest)  # sha256:…
+```
+
+## The image
+
+| Option | Meaning |
+|---|---|
+| `image` | A name (`python:3.12-slim`) or a name with a digest (`name@sha256:…`). Pulled when it is not on the machine. |
+| `dockerfile`, `context` | Your `Dockerfile`, built with `docker build`; the context is its folder unless given. AgentAnvil never writes a Dockerfile. |
+| `expected_digest` | The image id the runs must use; another one raises `ImageDigestMismatchError`, a `RunnerError`, before any run. |
+| `platform` | `linux/amd64`, `linux/arm64`…, for the pull or the build. |
+
+The image is found, pulled or built once per runner, before the first run and
+outside its timeout. From then on each run starts the container by the image's
+id, with `--pull=never`, so the image cannot change under a suite.
+`verify_digest(expected)` checks it again whenever you need to.
+
+The id differs between platforms: an image built on an arm64 Mac and the same
+one on an amd64 CI runner have different ids, so pin one per platform. A
+rebuild from the same `Dockerfile` is not bit-for-bit the same image either;
+to repeat a run, pin `image=<id>` instead of building again.
+
+## The agent
+
+The agent's folder is mounted read-only at `/agent`, which is also the working
+directory, and the container runs `command` (`python -u` by default) on
+`/agent/<file>`, or on `/agent` for a directory with a `__main__.py`. The image
+id pins the environment the agent runs in, not the agent's code.
+
+`env` sets the container's variables, besides the image's own. Their values go
+to the docker CLI through its environment and the container gets them by name
+(`--env NAME`), so a key never shows in the command line. Pass only what the
+agent needs: a host variable such as `PATH` would replace the image's.
+
+## Isolation
+
+| Option | Default | Meaning |
+|---|---|---|
+| `network` | `"none"` | The container's network. |
+| `cpu_limit`, `memory_limit` | none | `--cpus` and `--memory`. |
+| `mounts` | none | Host folders to mount, `{"recordings": "/recordings"}`, read-write. |
+
+Every container also runs with `--cap-drop ALL` and
+`--security-opt no-new-privileges`, and is removed when it ends.
+
+With no network, the agent can reach neither an LLM API nor the transport proxy
+on the host. To record its LLM calls, either use `RecordingBackend` inside the
+agent and mount the folder it writes to (`mounts={"recordings": "/recordings"}`),
+or, on Linux, give it `network="host"`.
+
+## Errors and timeouts
+
+The agent's own exit code and stderr come back in the `RunnerResult`, as with
+`SubprocessRunner`. A `RunnerError` means the run could not happen: no `image`
+or `dockerfile` (or both), no docker CLI, a daemon it cannot reach, an image it
+cannot pull or build, or a container the daemon could not start (exit 125).
+
+Each container has a name, and on timeout AgentAnvil kills it, not only the
+docker CLI, which would leave it running; the result has `timed_out=True` and
+`exit_code=-1`.

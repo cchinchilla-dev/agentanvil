@@ -1,8 +1,8 @@
 # Runner protocol — stdin/stdout JSON wire format
 
 This document specifies how AgentAnvil communicates with the agent under test
-through any concrete `Runner` implementation (`SubprocessRunner` today;
-`DockerRunner` and `K8sRunner` are planned). Adopting this protocol is the
+through any concrete `Runner` implementation (`SubprocessRunner` and
+`DockerRunner`; a `K8sRunner` is planned). Adopting this protocol is the
 contract every agent must honour to be testable by AgentAnvil.
 
 The protocol is deliberately **simple** — JSON in, JSON out, plain text on
@@ -130,6 +130,10 @@ without `env` a `SubprocessRunner` agent inherits AgentAnvil's own, API keys
 included. Agents should read configuration from environment variables
 rather than from arguments — `SubprocessRunner` does not pass CLI arguments
 beyond the agent path itself.
+
+A `DockerRunner` agent sees only the image's environment plus the names in
+`env`, and its folder is mounted read-only at `/agent`; see
+[runner-docker.md](runner-docker.md).
 
 When the pipeline records or replays the agent's LLM calls
 ([transport proxy](transport-proxy.md#driven-by-the-pipeline)), the agent also

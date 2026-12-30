@@ -58,6 +58,15 @@ class RunnerError(AgentAnvilError):
     """Raised when a `Runner` cannot execute a scenario."""
 
 
+class ImageDigestMismatchError(RunnerError):
+    """Raised when a container image is not the one a run expects, compared by its id."""
+
+    def __init__(self, expected: str, actual: str) -> None:
+        super().__init__(f"image digest drift: expected {expected}, got {actual}")
+        self.expected = expected
+        self.actual = actual
+
+
 class RecordingError(AgentAnvilError):
     """Raised when the record/replay envelope is malformed or unreadable.
 

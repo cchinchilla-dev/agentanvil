@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- `DockerRunner` (#7): runs the agent in a container on an image given or built from a
+  `Dockerfile`, pinned by its image id and checked against `expected_digest`
+  (`ImageDigestMismatchError`), with the agent mounted read-only, no network by default and a
+  timeout that kills the container; it drives the docker CLI, with no new dependency.
 - Generator (#6): `generate` turns a contract into happy-path, edge-case and policy-probe
   scenarios from templates, the same for the same seed; a task's optional `input_schema` adds
   edge cases with a field missing, of the wrong type, null or at its maximum length.
