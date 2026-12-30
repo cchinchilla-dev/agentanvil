@@ -151,7 +151,8 @@ async def _run_one(
     if boundary is None:
         result = await agent(env)
     else:
-        base = dict(os.environ) if env is None else env
+        inherited = dict(os.environ) if runner.inherits_env else {}
+        base = inherited if env is None else env
         async with boundary.agent(scenario.id, repeat) as sid:
             result = await agent({**base, **boundary.agent_env(sid, base)})
     output = parse_output(result)

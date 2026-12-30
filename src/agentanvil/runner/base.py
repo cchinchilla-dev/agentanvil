@@ -28,6 +28,8 @@ class Runner(abc.ABC):
     """
 
     name: str
+    inherits_env: bool = True
+    """Whether a run without ``env`` gets this process's environment, as a subprocess does."""
 
     @abc.abstractmethod
     async def run(

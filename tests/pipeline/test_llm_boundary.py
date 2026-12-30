@@ -18,7 +18,7 @@ import pytest
 from agentanvil.backends import pricing
 from agentanvil.exceptions import RecordingError
 from agentanvil.pipeline import ProxyBoundary, RecordingManifest, SuiteResult
-from agentanvil.runner import SubprocessRunner
+from agentanvil.runner import RunnerResult, SubprocessRunner
 from tests.fixtures.toy_llm import Upstream, run_toy_llm
 
 ECHO = Path(__file__).resolve().parent.parent / "fixtures" / "runner_agents" / "echo.py"
@@ -187,6 +187,42 @@ async def test_agent_env_keeps_the_base_environment(tmp_path: Path) -> None:
     assert env["OPENAI_BASE_URL"].endswith("/s/echo-r0-agent/agent/v1")
     assert "OPENAI_API_KEY" not in env
     assert env["NO_PROXY"] == env["no_proxy"] == "a,b,127.0.0.1"
+
+
+class Contained(SubprocessRunner):
+    """A subprocess that, as a container does, inherits nothing: it keeps what each run got."""
+
+    inherits_env = False
+
+    def __init__(self) -> None:
+        super().__init__(interpreter=[sys.executable, "-u"])
+        self.given: list[dict[str, str]] = []
+
+    async def run(
+        self,
+        *,
+        agent_path: Path,
+        scenario_json: str,
+        timeout_ms: int,
+        env: dict[str, str] | None = None,
+    ) -> RunnerResult:
+        self.given.append(dict(env or {}))
+        return await super().run(
+            agent_path=agent_path,
+            scenario_json=scenario_json,
+            timeout_ms=timeout_ms,
+            env={**os.environ, **(env or {})},
+        )
+
+
+async def test_a_runner_that_inherits_nothing_gets_only_the_proxys_variables(
+    tmp_path: Path,
+) -> None:
+    runner = Contained()
+    async with ProxyBoundary(tmp_path / "rec", mode="record", client=Upstream().transport()) as b:
+        await run_toy_llm(b, runner=runner)
+    assert runner.given
+    assert all("PATH" not in env and "OPENAI_BASE_URL" in env for env in runner.given)
 
 
 async def test_replay_gives_the_agent_a_placeholder_key_only_without_one(tmp_path: Path) -> None:

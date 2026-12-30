@@ -26,7 +26,7 @@ from agentanvil.pipeline import (
     load_scenarios,
     run_scenarios,
 )
-from agentanvil.runner import SubprocessRunner
+from agentanvil.runner import Runner, SubprocessRunner
 
 ROOT = Path(__file__).resolve().parent
 AGENT = ROOT / "agent.py"
@@ -120,14 +120,18 @@ def judge() -> SingleJudge:
 
 
 async def run_toy_llm(
-    boundary: ProxyBoundary, *, env: dict[str, str] | None = None, config: PipelineConfig = CONFIG
+    boundary: ProxyBoundary,
+    *,
+    env: dict[str, str] | None = None,
+    config: PipelineConfig = CONFIG,
+    runner: Runner | None = None,
 ) -> SuiteResult:
-    """The toy LLM suite with the agent in a subprocess, behind ``boundary``."""
+    """The toy LLM suite with the agent in a subprocess, or ``runner``, behind ``boundary``."""
     return await run_scenarios(
         contract(),
         load_scenarios(ROOT / "scenarios.yaml"),
         AGENT,
-        runner=SubprocessRunner(interpreter=[sys.executable, "-u"]),
+        runner=runner or SubprocessRunner(interpreter=[sys.executable, "-u"]),
         judge=judge(),
         config=config,
         env=env,

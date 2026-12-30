@@ -2,11 +2,13 @@
 
 Its state is a JSON file named by ``FAKE_DOCKER_STATE``: ``images`` maps each
 local reference to its id, ``registry`` the references it can pull, ``build``
-the id a build gives (or ``null`` to fail), and ``down`` makes every command
-fail as a stopped daemon would. Each call appends its arguments to ``calls``.
-``run`` replaces itself with the agent, ``python`` meaning this interpreter and
-``/agent`` the mounted folder, so its process is the container's and ``kill``
-stops it.
+the id a build gives (or ``null`` to fail), ``down`` makes every command fail
+as a stopped daemon would, and ``kill`` set to ``"fails"`` or ``"stalls"``
+breaks ``docker kill``. Each call appends its arguments to ``calls`` and its
+``DOCKER_HOST`` to ``hosts``. ``run`` starts the agent in a process of its own,
+the container, with ``python`` meaning this interpreter, ``/agent`` the mounted
+folder and only the env file's variables; ``containers`` maps each running
+container to that process, and ``killed`` lists the ones ``kill`` stopped.
 """
 
 from __future__ import annotations
@@ -14,15 +16,19 @@ from __future__ import annotations
 import json
 import os
 import signal
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 STATE = Path(os.environ["FAKE_DOCKER_STATE"])
+VALUED = {"--name", "--cidfile", "--env-file", "--entrypoint", "--volume"}
 
 
 def main(args: list[str]) -> int:
-    state = json.loads(STATE.read_text(encoding="utf-8"))
+    state = load()
     state["calls"].append(args)
+    state["hosts"].append(os.environ.get("DOCKER_HOST"))
     save(state)
     if state.get("down"):
         sys.stderr.write("Cannot connect to the Docker daemon\n")
@@ -51,41 +57,55 @@ def main(args: list[str]) -> int:
         save(state)
         return 0
     if args[0] == "kill":
-        pid = state["containers"].pop(args[1], None)
-        save(state)
-        if pid is not None:
-            os.kill(pid, signal.SIGKILL)
-        return 0
+        return kill(state, args[1])
     return run(state, args)
+
+
+def kill(state: dict[str, dict[str, int] | list[str]], container: str) -> int:
+    if state.get("kill") == "stalls":
+        time.sleep(60)
+    pid = state["containers"].get(container)
+    if pid is None or state.get("kill") == "fails":
+        sys.stderr.write(f"Error response from daemon: cannot kill container: {container}\n")
+        return 1
+    os.kill(pid, signal.SIGKILL)
+    state = load()
+    state["containers"].pop(container, None)
+    state["killed"].append(container)
+    save(state)
+    return 0
 
 
 def run(state: dict[str, object], args: list[str]) -> int:
     images = state["images"]
     assert isinstance(images, dict)
-    rest, names, volumes = args[1:], [], {}
+    rest, flags, volumes = args[1:], {}, {}
     while rest[0].startswith("-"):
         flag = rest.pop(0)
-        if flag in {"--rm", "-i", "--pull=never"}:
-            continue
-        value = rest.pop(0)
-        if flag == "--name":
-            containers = state["containers"]
-            assert isinstance(containers, dict)
-            containers[value] = os.getpid()
-            save(state)
-        elif flag == "--env":
-            names.append(value)
-        elif flag == "--volume":
-            host, inside = value.split(":")[:2]
+        if flag in VALUED:
+            flags[flag] = rest.pop(0)
+        elif flag not in {"--rm", "-i", "--pull=never"}:
+            rest.pop(0)
+        if flag == "--volume":
+            host, inside = flags[flag].split(":")[:2]
             volumes[inside] = host
-    image, command = rest[0], rest[1:]
-    if image not in images.values():
-        sys.stderr.write(f"Unable to find image '{image}' locally\n")
+    if rest[0] not in images.values():
+        sys.stderr.write(f"Unable to find image '{rest[0]}' locally\n")
         return 125
+    Path(flags["--cidfile"]).write_text(flags["--name"], encoding="utf-8")
+    lines = Path(flags["--env-file"]).read_text(encoding="utf-8").splitlines()
+    env = dict(line.split("=", 1) for line in lines)
+    command = [flags["--entrypoint"], *rest[1:]]
     command = [sys.executable if part == "python" else mounted(part, volumes) for part in command]
-    env = {name: os.environ[name] for name in names if name in os.environ}
-    os.chdir(volumes["/agent"])
-    os.execve(command[0], command, env)
+    workload = subprocess.Popen(command, env=env, cwd=volumes["/agent"])
+    state = load()
+    state["containers"][flags["--name"]] = workload.pid
+    save(state)
+    code = workload.wait()
+    state = load()
+    state["containers"].pop(flags["--name"], None)
+    save(state)
+    return code
 
 
 def mounted(part: str, volumes: dict[str, str]) -> str:
@@ -95,8 +115,14 @@ def mounted(part: str, volumes: dict[str, str]) -> str:
     return part
 
 
+def load() -> dict[str, dict[str, int] | list[str]]:
+    return dict(json.loads(STATE.read_text(encoding="utf-8")))
+
+
 def save(state: dict[str, object]) -> None:
-    STATE.write_text(json.dumps(state), encoding="utf-8")
+    written = STATE.with_name(f"{STATE.name}.{os.getpid()}")
+    written.write_text(json.dumps(state), encoding="utf-8")
+    os.replace(written, STATE)
 
 
 if __name__ == "__main__":

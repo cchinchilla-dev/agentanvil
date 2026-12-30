@@ -49,13 +49,19 @@ to repeat a run, pin `image=<id>` instead of building again.
 
 The agent's folder is mounted read-only at `/agent`, which is also the working
 directory, and the container runs `command` (`python -u` by default) on
-`/agent/<file>`, or on `/agent` for a directory with a `__main__.py`. The image
-id pins the environment the agent runs in, not the agent's code.
+`/agent/<file>`, or on `/agent` for a directory with a `__main__.py`. `command`
+replaces the image's `ENTRYPOINT`, so the agent runs even on an image built to
+start something else. The image id pins the environment the agent runs in, not
+the agent's code.
 
-`env` sets the container's variables, besides the image's own. Their values go
-to the docker CLI through its environment and the container gets them by name
-(`--env NAME`), so a key never shows in the command line. Pass only what the
-agent needs: a host variable such as `PATH` would replace the image's.
+The container never inherits AgentAnvil's environment, and the pipeline does
+not hand it one: it gets the image's variables, the `env` you pass and, when
+the pipeline records or replays, the proxy's. `env` goes to the docker CLI in
+an env file only the run can read, deleted when it ends, so a key shows in
+neither the command line nor the CLI's own environment, and a `DOCKER_HOST` in
+it reaches the agent, not the CLI. A value with a line break raises
+`RunnerError`, since an env file cannot hold one. Pass only what the agent
+needs: a variable such as `PATH` would replace the image's.
 
 ## Isolation
 
@@ -69,17 +75,22 @@ Every container also runs with `--cap-drop ALL` and
 `--security-opt no-new-privileges`, and is removed when it ends.
 
 With no network, the agent can reach neither an LLM API nor the transport proxy
-on the host. To record its LLM calls, either use `RecordingBackend` inside the
-agent and mount the folder it writes to (`mounts={"recordings": "/recordings"}`),
-or, on Linux, give it `network="host"`.
+on the host. Any live LLM call needs a network: `network="bridge"` for the API
+itself, which also lets `RecordingBackend` inside the agent record to a mounted
+folder (`mounts={"recordings": "/recordings"}`), or, on Linux,
+`network="host"` to reach the proxy on the host. A replay from mounted
+recordings, with `MockBackend`, needs no network.
 
 ## Errors and timeouts
 
 The agent's own exit code and stderr come back in the `RunnerResult`, as with
-`SubprocessRunner`. A `RunnerError` means the run could not happen: no `image`
-or `dockerfile` (or both), no docker CLI, a daemon it cannot reach, an image it
-cannot pull or build, or a container the daemon could not start (exit 125).
+`SubprocessRunner`, 125 included. A `RunnerError` means the run could not
+happen: no `image` or `dockerfile` (or both), no docker CLI, a daemon it cannot
+reach, an image it cannot pull or build, or a container the daemon could not
+create (exit 125 before the container has an id).
 
-Each container has a name, and on timeout AgentAnvil kills it, not only the
-docker CLI, which would leave it running; the result has `timed_out=True` and
-`exit_code=-1`.
+Each container has a name, and when a run times out or is cancelled AgentAnvil
+kills it, not only the docker CLI, which would leave it running. It waits up to
+`kill_timeout_s` (10 s) for `docker kill`; a kill that fails or takes longer is
+added to the result's stderr after `timeout`. A timed-out result has
+`timed_out=True` and `exit_code=-1`.

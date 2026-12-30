@@ -131,9 +131,9 @@ included. Agents should read configuration from environment variables
 rather than from arguments — `SubprocessRunner` does not pass CLI arguments
 beyond the agent path itself.
 
-A `DockerRunner` agent sees only the image's environment plus the names in
-`env`, and its folder is mounted read-only at `/agent`; see
-[runner-docker.md](runner-docker.md).
+A `DockerRunner` agent never inherits AgentAnvil's environment: it sees the
+image's plus `env` (and the proxy's variables in the pipeline), and its folder
+is mounted read-only at `/agent`; see [runner-docker.md](runner-docker.md).
 
 When the pipeline records or replays the agent's LLM calls
 ([transport proxy](transport-proxy.md#driven-by-the-pipeline)), the agent also

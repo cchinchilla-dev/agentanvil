@@ -12,6 +12,7 @@ from agentanvil.runner import DockerRunner
 FAKE = Path(__file__).resolve().parent.parent / "fixtures" / "fake_docker.py"
 AGENTS = Path(__file__).resolve().parent.parent / "fixtures" / "runner_agents"
 IMAGE_ID = "sha256:" + "a" * 64
+DOCKER_HOST = "unix:///run/fake-docker.sock"
 
 
 class FakeDocker:

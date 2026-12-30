@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import contextlib
-import os
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -11,12 +10,12 @@ from pathlib import Path
 import anyio
 
 from agentanvil.exceptions import RunnerError
-from agentanvil.runner import _docker_image
+from agentanvil.runner import _docker_image, _docker_run
 from agentanvil.runner.base import Runner, RunnerResult
 from agentanvil.runner.subprocess import _run
 
 AGENT_DIR = "/agent"  # where the agent's folder is mounted, read-only
-DAEMON_ERROR = 125  # `docker run` failed before the container started
+DAEMON_ERROR = 125  # `docker run` failed, before the container started when it has no id
 
 
 class DockerRunner(Runner):
@@ -29,17 +28,20 @@ class DockerRunner(Runner):
     ``expected_digest``, another id raises `ImageDigestMismatchError`.
 
     The agent's folder is mounted read-only at ``/agent`` and run with
-    ``command``, so the id pins the environment, not the agent's code. The
-    scenario goes in on stdin as with `SubprocessRunner`. The container has no
-    network (``network="none"``), no capabilities and no way to gain
-    privileges. ``env`` sets the container's variables by name, its values
-    passed through the docker CLI's environment, never its arguments. A run
-    that times out is killed with its container. Raises `RunnerError` when the
-    image cannot be found or built, the docker CLI is missing, or the daemon
-    cannot start the container.
+    ``command``, which replaces the image's entrypoint, so the id pins the
+    environment, not the agent's code. The scenario goes in on stdin as with
+    `SubprocessRunner`. The container has no network (``network="none"``), no
+    capabilities and no way to gain privileges. It never inherits this
+    process's environment: ``env`` sets its variables through an env file only
+    the run can read, never the docker CLI's arguments or environment. A run
+    that times out or is cancelled kills its container. Raises `RunnerError`
+    when the image cannot be found or built, the docker CLI is missing, or the
+    daemon cannot create the container.
     """
 
     name = "docker"
+    inherits_env = False
+    kill_timeout_s = 10.0  # how long a timed-out or cancelled run waits for `docker kill`
 
     def __init__(
         self,
@@ -98,28 +100,31 @@ class DockerRunner(Runner):
     ) -> RunnerResult:
         image = await self.digest()
         container = f"anvil-{uuid.uuid4().hex[:12]}"
-        cmd = self._run_command(agent_path, image, container, env or {})
-        cli_env = {**os.environ, **(env or {})}
-        start = time.monotonic_ns()
-        try:
-            with anyio.fail_after(timeout_ms / 1000):
-                exit_code, stdout, stderr = await _run(cmd, scenario_json.encode(), cli_env)
-        except TimeoutError:
-            with anyio.CancelScope(shield=True):
+        with tempfile.TemporaryDirectory(prefix="anvil-run-") as private:
+            folder = Path(private)
+            cmd = self._run_command(agent_path, image, container, folder, env or {})
+            start = time.monotonic_ns()
+            try:
+                with anyio.fail_after(timeout_ms / 1000):
+                    exit_code, stdout, stderr = await _run(cmd, scenario_json.encode(), None)
+            except TimeoutError:
+                problem = await self._kill(container)
+                return RunnerResult(
+                    stdout="",
+                    stderr="timeout" if problem is None else f"timeout; {problem}",
+                    exit_code=-1,
+                    elapsed_ms=(time.monotonic_ns() - start) // 1_000_000,
+                    timed_out=True,
+                    image_digest=image,
+                )
+            except BaseException:
                 await self._kill(container)
+                raise
             elapsed_ms = (time.monotonic_ns() - start) // 1_000_000
-            return RunnerResult(
-                stdout="",
-                stderr="timeout",
-                exit_code=-1,
-                elapsed_ms=elapsed_ms,
-                timed_out=True,
-                image_digest=image,
-            )
-        elapsed_ms = (time.monotonic_ns() - start) // 1_000_000
-        errors = stderr.decode("utf-8", errors="replace")
-        if exit_code == DAEMON_ERROR:
-            raise RunnerError(f"docker could not run the container: {_docker_image.tail(errors)}")
+            errors = stderr.decode("utf-8", errors="replace")
+            if exit_code == DAEMON_ERROR and not _docker_run.created(folder):
+                tail = _docker_image.tail(errors)
+                raise RunnerError(f"docker could not run the container: {tail}")
         return RunnerResult(
             stdout=stdout.decode("utf-8", errors="replace"),
             stderr=errors,
@@ -137,27 +142,37 @@ class DockerRunner(Runner):
         return await _docker_image.build(self.docker_bin, dockerfile, context, self.platform)
 
     def _run_command(
-        self, agent_path: Path, image: str, container: str, env: dict[str, str]
+        self, agent_path: Path, image: str, container: str, private: Path, env: dict[str, str]
     ) -> list[str]:
         agent = agent_path.resolve()
         folder, target = (agent, AGENT_DIR) if agent.is_dir() else (agent.parent, _in(agent))
         cmd = [*self.docker_bin, "run", "--rm", "-i", "--pull=never", "--name", container]
+        cmd += ["--cidfile", str(private / _docker_run.CID_FILE)]
+        cmd += ["--env-file", str(_docker_run.write_env(private, env))]
         cmd += ["--network", self.network, "--cap-drop", "ALL"]
         cmd += ["--security-opt", "no-new-privileges"]
         if self.cpu_limit is not None:
             cmd += ["--cpus", self.cpu_limit]
         if self.memory_limit is not None:
             cmd += ["--memory", self.memory_limit]
-        for name in env:
-            cmd += ["--env", name]
         cmd += ["--volume", f"{folder}:{AGENT_DIR}:ro", "--workdir", AGENT_DIR]
         for host, inside in self.mounts.items():
             cmd += ["--volume", f"{Path(host).resolve()}:{inside}"]
-        return [*cmd, image, *self.command, target]
+        program, *arguments = self.command
+        return [*cmd, "--entrypoint", program, image, *arguments, target]
 
-    async def _kill(self, container: str) -> None:
-        with contextlib.suppress(RunnerError):
-            await _docker_image.docker([*self.docker_bin, "kill", container])
+    async def _kill(self, container: str) -> str | None:
+        """Kill ``container`` within its own deadline, whatever cancelled the run: what failed."""
+        kill = [*self.docker_bin, "kill", container]
+        with anyio.move_on_after(self.kill_timeout_s, shield=True):
+            try:
+                code, _, stderr = await _docker_image.docker(kill)
+            except RunnerError as exc:
+                return str(exc)
+            if code == 0:
+                return None
+            return f"docker kill {container} failed with {code}: {_docker_image.tail(stderr)}"
+        return f"docker kill {container} took more than {self.kill_timeout_s:g} s"
 
 
 def _in(agent: Path) -> str:
