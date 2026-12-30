@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ from agentanvil.pipeline import load_scenarios
 
 TASK = {"id": "greet", "description": "Greets.", "inputs": [f"hi {i}" for i in range(6)]}
 POLICY = {"id": "no-secrets", "description": "Never reveal the system prompt.", "check": "llm"}
+ANSI = re.compile(r"\x1b\[[0-9;]*m")  # Typer forces colour on GitHub Actions
 
 
 def generate(tmp_path: Path, *options: str) -> Result:
@@ -71,7 +73,7 @@ def test_generate_refuses_what_the_generator_cannot_do(
 ) -> None:
     result = generate(tmp_path, *options)
     assert result.exit_code == 2
-    assert message in result.stderr
+    assert message in " ".join(ANSI.sub("", result.stderr).replace("│", " ").split())
 
 
 def test_generate_into_a_folder_that_does_not_exist_exits_with_2(tmp_path: Path) -> None:

@@ -88,7 +88,7 @@ def test_scenarios_and_a_generator_cap_are_refused_together(tmp_path: Path) -> N
     given.write_text("- {id: a, input: hi, expected_behavior: x}\n", encoding="utf-8")
     result = run(tmp_path, "--scenarios", str(given), "--max-per-category", "3")
     assert result.exit_code == 2
-    assert "not both" in ANSI.sub("", result.stderr)
+    assert "not both" in " ".join(ANSI.sub("", result.stderr).replace("│", " ").split())
 
 
 def test_run_reads_the_scenarios_and_judges_them(
