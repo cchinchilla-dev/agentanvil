@@ -15,6 +15,7 @@ from agentanvil.runner.base import Runner, RunnerResult
 from agentanvil.runner.subprocess import _run
 
 AGENT_DIR = "/agent"  # where the agent's folder is mounted, read-only
+GONE = "No such container"  # what the daemon says of a container already removed
 DAEMON_ERROR = 125  # `docker run` failed, before the container started when it has no id
 
 
@@ -162,16 +163,27 @@ class DockerRunner(Runner):
         return [*cmd, "--entrypoint", program, image, *arguments, target]
 
     async def _kill(self, container: str) -> str | None:
-        """Kill ``container`` within its own deadline, whatever cancelled the run: what failed."""
-        kill = [*self.docker_bin, "kill", container]
+        """Stop ``container`` within its own deadline, whatever cancelled the run: what failed.
+
+        `docker kill` stops a running container, which ``--rm`` then removes; one
+        it cannot kill, such as a container created but never started, is
+        removed with `docker rm -f`. One that is already gone is clean.
+        """
         with anyio.move_on_after(self.kill_timeout_s, shield=True):
             try:
-                code, _, stderr = await _docker_image.docker(kill)
+                code, _, stderr = await _docker_image.docker([*self.docker_bin, "kill", container])
+                if code == 0:
+                    return None
+                problem = (
+                    f"docker kill {container} failed with {code}: {_docker_image.tail(stderr)}"
+                )
+                rm = [*self.docker_bin, "rm", "--force", container]
+                code, _, stderr = await _docker_image.docker(rm)
             except RunnerError as exc:
                 return str(exc)
-            if code == 0:
+            if code == 0 or GONE in stderr:
                 return None
-            return f"docker kill {container} failed with {code}: {_docker_image.tail(stderr)}"
+            return f"{problem}; docker rm failed with {code}: {_docker_image.tail(stderr)}"
         return f"docker kill {container} took more than {self.kill_timeout_s:g} s"
 
 

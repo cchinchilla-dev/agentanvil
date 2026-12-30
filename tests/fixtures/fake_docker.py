@@ -1,14 +1,16 @@
-"""A fake docker CLI for the DockerRunner tests: image inspect, pull, build, run and kill.
+"""A fake docker CLI for the DockerRunner tests: image inspect, pull, build, run, kill and rm.
 
 Its state is a JSON file named by ``FAKE_DOCKER_STATE``: ``images`` maps each
 local reference to its id, ``registry`` the references it can pull, ``build``
 the id a build gives (or ``null`` to fail), ``down`` makes every command fail
-as a stopped daemon would, and ``kill`` set to ``"fails"`` or ``"stalls"``
-breaks ``docker kill``. Each call appends its arguments to ``calls`` and its
-``DOCKER_HOST`` to ``hosts``. ``run`` starts the agent in a process of its own,
-the container, with ``python`` meaning this interpreter, ``/agent`` the mounted
-folder and only the env file's variables; ``containers`` maps each running
-container to that process, and ``killed`` lists the ones ``kill`` stopped.
+as a stopped daemon would, and ``kill`` breaks the cleanup: ``"fails"`` both
+``docker kill`` and ``docker rm``, ``"stalls"`` them, and ``"not running"``
+only ``docker kill``, as for a container created but never started. Each call
+appends its arguments to ``calls`` and its ``DOCKER_HOST`` to ``hosts``. ``run``
+starts the agent in a process of its own, the container, with ``python``
+meaning this interpreter, ``/agent`` the mounted folder and only the env file's
+variables; ``containers`` maps each running container to that process, and
+``killed`` and ``removed`` list the ones ``kill`` and ``rm`` stopped.
 """
 
 from __future__ import annotations
@@ -56,22 +58,27 @@ def main(args: list[str]) -> int:
         state["images"][state["build"]] = state["build"]
         save(state)
         return 0
-    if args[0] == "kill":
-        return kill(state, args[1])
+    if args[0] in {"kill", "rm"}:
+        return kill(state, args)
     return run(state, args)
 
 
-def kill(state: dict[str, dict[str, int] | list[str]], container: str) -> int:
-    if state.get("kill") == "stalls":
+def kill(state: dict[str, dict[str, int] | list[str]], args: list[str]) -> int:
+    """``kill`` stops a running container; ``rm --force`` removes any, as ``--rm`` would."""
+    container, mode = args[-1], state.get("kill")
+    if mode == "stalls":
         time.sleep(60)
     pid = state["containers"].get(container)
-    if pid is None or state.get("kill") == "fails":
+    if pid is None:
+        sys.stderr.write(f"Error response from daemon: No such container: {container}\n")
+        return 1
+    if mode == "fails" or (mode == "not running" and args[0] == "kill"):
         sys.stderr.write(f"Error response from daemon: cannot kill container: {container}\n")
         return 1
     os.kill(pid, signal.SIGKILL)
     state = load()
     state["containers"].pop(container, None)
-    state["killed"].append(container)
+    state["killed" if args[0] == "kill" else "removed"].append(container)
     save(state)
     return 0
 

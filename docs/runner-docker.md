@@ -90,7 +90,8 @@ reach, an image it cannot pull or build, or a container the daemon could not
 create (exit 125 before the container has an id).
 
 Each container has a name, and when a run times out or is cancelled AgentAnvil
-kills it, not only the docker CLI, which would leave it running. It waits up to
-`kill_timeout_s` (10 s) for `docker kill`; a kill that fails or takes longer is
-added to the result's stderr after `timeout`. A timed-out result has
+kills it, not only the docker CLI, which would leave it running; a container it
+cannot kill, such as one created but never started, it removes with
+`docker rm --force`. It waits up to `kill_timeout_s` (10 s) for both; a cleanup
+that fails or takes longer is added to the result's stderr after `timeout`. A timed-out result has
 `timed_out=True` and `exit_code=-1`.

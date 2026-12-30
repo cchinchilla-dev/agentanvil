@@ -9,7 +9,7 @@ import pytest
 
 from tests.runner.docker_fakes import DOCKER_HOST, IMAGE_ID, FakeDocker
 
-RUNNING = {"containers": {}, "killed": [], "hosts": []}
+RUNNING = {"containers": {}, "killed": [], "removed": [], "hosts": []}
 
 
 @pytest.fixture

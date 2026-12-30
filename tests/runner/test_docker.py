@@ -79,6 +79,9 @@ async def test_env_reaches_the_agent_through_a_file_it_deletes(docker: FakeDocke
     [
         pytest.param({"KEY": "a\nb"}, "cannot pass KEY: its value has a line break", id="value"),
         pytest.param({"A KEY": "x"}, "cannot pass the variable 'A KEY'", id="name"),
+        pytest.param({"\u00a0KEY": "x"}, "cannot pass the variable", id="unicode-space"),
+        pytest.param({"\ufeffKEY": "x"}, "cannot pass the variable", id="bom"),
+        pytest.param({"\v#KEY": "x"}, "cannot pass the variable", id="comment"),
     ],
 )
 async def test_what_an_env_file_cannot_hold_is_a_runner_error(
@@ -151,11 +154,24 @@ async def test_a_cancelled_run_kills_its_container(docker: FakeDocker) -> None:
     assert docker.state["killed"] == [flag(run, "--name")]
 
 
+async def test_a_container_it_cannot_kill_is_removed(docker: FakeDocker) -> None:
+    docker.set(kill="not running")
+    result = await docker.runner().run(agent_path=SLEEP, scenario_json="{}", timeout_ms=1000)
+    [run] = docker.calls("run")
+    assert (result.timed_out, result.stderr) == (True, "timeout")
+    assert docker.calls("rm") == [["rm", "--force", flag(run, "--name")]]
+    assert docker.state["removed"] == [flag(run, "--name")]
+
+
 @pytest.mark.usefixtures("leftovers")
 @pytest.mark.parametrize(
-    ("kill", "problem"), [("fails", "failed with 1: .*cannot kill"), ("stalls", "took more than")]
+    ("kill", "problem"),
+    [
+        ("fails", "failed with 1: .*cannot kill.*; docker rm failed with 1: .*cannot kill"),
+        ("stalls", "took more than 0.5 s"),
+    ],
 )
-async def test_a_kill_that_fails_is_reported_with_the_timeout(
+async def test_a_cleanup_that_fails_is_reported_with_the_timeout(
     docker: FakeDocker, kill: str, problem: str
 ) -> None:
     docker.set(kill=kill)
@@ -166,4 +182,4 @@ async def test_a_kill_that_fails_is_reported_with_the_timeout(
     assert result.timed_out
     assert result.stderr.startswith(f"timeout; docker kill {flag(run, '--name')} ")
     assert re.search(problem, result.stderr)
-    assert docker.state["killed"] == []
+    assert docker.state["killed"] == docker.state["removed"] == []

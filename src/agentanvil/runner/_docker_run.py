@@ -9,7 +9,6 @@ from agentanvil.exceptions import RunnerError
 
 ENV_FILE = "env"  # the agent's variables, read by the docker CLI, never in its arguments
 CID_FILE = "cid"  # written by the docker CLI once the container exists
-_UNSAFE_NAME = frozenset(" \t\r\n=\0")
 _UNSAFE_VALUE = frozenset("\r\n\0")
 
 
@@ -20,7 +19,7 @@ def write_env(folder: Path, env: dict[str, str]) -> Path:
     """
     lines = []
     for name, value in env.items():
-        if not name or name.startswith("#") or _UNSAFE_NAME & set(name):
+        if not _kept(name):
             raise RunnerError(f"DockerRunner cannot pass the variable {name!r} to a container")
         if _UNSAFE_VALUE & set(value):
             raise RunnerError(f"DockerRunner cannot pass {name}: its value has a line break")
@@ -30,6 +29,13 @@ def write_env(folder: Path, env: dict[str, str]) -> Path:
     with os.fdopen(fd, "w", encoding="utf-8") as file:
         file.writelines(lines)
     return path
+
+
+def _kept(name: str) -> bool:
+    """Whether docker's env file parser reads ``name`` as written: no comment, BOM or blank."""
+    if not name or name[0] in "#\ufeff":
+        return False
+    return not any(char.isspace() or char in "=\0" for char in name)
 
 
 def created(folder: Path) -> bool:
