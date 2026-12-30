@@ -33,7 +33,7 @@ things.
 |---|---|---|
 | `duplicate_id` | fatal | Two policies, tasks or tools with the same id |
 | `invalid_pattern` | fatal | A rule policy's `pattern`, a task's `output_pattern` or a `forbidden_patterns` entry that is not a valid regular expression |
-| `invalid_schema` | fatal | A task's `output_schema` or a tool's `parameters` that is not a valid JSON Schema |
+| `invalid_schema` | fatal | A task's `output_schema` or `input_schema`, or a tool's `parameters`, that is not a valid JSON Schema |
 | `tool_contradiction` | fatal | A task that requires a tool `allowed_tools` leaves out |
 | `tool_budget` | fatal | A task that requires more tools than `max_tool_calls` allows |
 | `invalid_limit` | fatal | `max_latency_ms` of 0 or less, a negative or non-finite `max_cost_per_interaction_usd`, or a negative `max_tool_calls` |
@@ -67,6 +67,12 @@ evaluation, each required tool that a run of the task never calls is a `required
 finding under tool usage. Like the other tool checks, it reads the `tool_calls` the agent reports
 through the [runner protocol](runner-protocol.md): an agent that reports none gets one finding per
 required tool.
+
+## Input schema
+
+A task can describe its input as a JSON object with `input_schema`, a JSON Schema like
+`output_schema`. The checks above refuse one that is not valid, and the [generator](generator.md)
+derives edge cases from it.
 
 ## Workflow
 

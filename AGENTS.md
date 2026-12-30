@@ -52,10 +52,11 @@ Implemented (0.1.x):
 - `pipeline/` — `run_scenarios` takes each scenario and repeat through a `Runner`, both evaluation layers and `verdict` (`verdict.py`) to a `RunOutcome`, with pass^k over the suite in a `SuiteResult` (`results.py`); settings, contract hash and run ids in `config.py`; scenario sets in `scenarios.py`; golden-report normalisation in `compare.py`; `ProxyBoundary` (`llm_boundary.py`, judge sessions in `judge_sessions.py`, the proxy and its sessions in `proxy_sessions.py`, manifest and costs in `recording.py`) records or replays the agent's and the judge's LLM calls through the transport proxy
 - `reporter/` — `render` writes a `SuiteResult` as JSON (`json_reporter.py`), Markdown (`markdown_reporter.py`) or HTML (`html_reporter.py`, Jinja2 template in `templates/`); what the readable two share, untrusted text included, is in `_text.py`; see [docs/reports.md](docs/reports.md)
 - `analyzer/` — `analyze_agent` reads an agent's code with `ast`, never importing it, into an `AgentProfile` (`profile.py`): framework (`framework.py`), prompts and entry point (`ast_walker.py`), template fields and Jinja files (`_templates.py`), tools (`_tools.py`); see [docs/analyzer.md](docs/analyzer.md)
+- `generator/` — `generate` turns an `AgentContract` into scenarios, capped per category (`generate.py`): happy paths (`happy_path.py`), edge cases, from `input_schema` too (`edge_case.py`), and policy probes (`policy.py`); see [docs/generator.md](docs/generator.md)
 - `exceptions.py` — `AgentAnvilError` hierarchy
 - `cli/main.py` — Typer CLI (`version`, `validate`, `run`, `replay`, `proxy`); what `run` and `replay` share is in `cli/_helpers.py`
 
-Planned (0.2.0, roadmap #18): generator (#6), `DockerRunner` (#7). K8sRunner comes later.
+Planned (0.2.0, roadmap #18): `DockerRunner` (#7). K8sRunner comes later.
 
 ## Observability contract
 

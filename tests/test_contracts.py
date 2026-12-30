@@ -81,11 +81,18 @@ def test_contract_roundtrip_keeps_tools_patterns_and_output_format(tmp_path) -> 
     assert AgentContract.from_yaml(path) == original
 
 
-def test_contract_roundtrip_keeps_required_tools_and_workflow(tmp_path) -> None:
+def test_contract_roundtrip_keeps_required_tools_input_schema_and_workflow(tmp_path) -> None:
     original = AgentContract.model_validate(
         {
             "name": "flow-agent",
-            "tasks": [{"id": "t1", "description": "Refund", "required_tools": ["refund"]}],
+            "tasks": [
+                {
+                    "id": "t1",
+                    "description": "Refund",
+                    "required_tools": ["refund"],
+                    "input_schema": {"type": "object", "required": ["order_id"]},
+                }
+            ],
             "workflow": {
                 "nodes": [
                     {"id": "plan", "kind": "llm", "min_latency_ms": 300},

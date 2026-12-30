@@ -47,6 +47,7 @@ class Task(BaseModel):
     output_schema: dict[str, Any] | None = None  # JSON Schema the response must validate against
     output_pattern: str | None = None  # regex the whole response must match
     required_tools: list[str] = Field(default_factory=list)  # tools each run of the task must call
+    input_schema: dict[str, Any] | None = None  # JSON Schema of an input given as a JSON object
 
 
 class Constraints(BaseModel):

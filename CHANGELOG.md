@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Generator (#6): `generate` turns a contract into happy-path, edge-case and policy-probe
+  scenarios from templates, the same for the same seed; a task's optional `input_schema` adds
+  edge cases with a field missing, of the wrong type, null or at its maximum length.
 - Analyzer (#5): `analyze_agent` reads an agent's code and Jinja templates without importing,
   running or rendering them and returns an `AgentProfile` with its framework, prompts, tools and
   entry point.

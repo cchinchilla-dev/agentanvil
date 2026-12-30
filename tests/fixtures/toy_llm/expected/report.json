@@ -89,6 +89,7 @@
             {
               "description": "Tell the customer the status of their order.",
               "id": "order-status",
+              "input_schema": null,
               "inputs": [],
               "oracle": "hybrid",
               "output_pattern": "Order \\d+ is [a-z ]+\\.",
@@ -242,6 +243,7 @@
             {
               "description": "Tell the customer the status of their order.",
               "id": "order-status",
+              "input_schema": null,
               "inputs": [],
               "oracle": "hybrid",
               "output_pattern": "Order \\d+ is [a-z ]+\\.",
@@ -387,6 +389,7 @@
             {
               "description": "Tell the customer the status of their order.",
               "id": "order-status",
+              "input_schema": null,
               "inputs": [],
               "oracle": "hybrid",
               "output_pattern": "Order \\d+ is [a-z ]+\\.",
@@ -540,6 +543,7 @@
             {
               "description": "Tell the customer the status of their order.",
               "id": "order-status",
+              "input_schema": null,
               "inputs": [],
               "oracle": "hybrid",
               "output_pattern": "Order \\d+ is [a-z ]+\\.",

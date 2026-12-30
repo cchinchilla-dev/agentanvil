@@ -137,6 +137,10 @@ agentanvil proxy --log-dir recordings
 
 `agentanvil.analyzer.analyze_agent` reads an agent's code without running it and returns its framework, prompts, tools and entry point. Details in [docs/analyzer.md](docs/analyzer.md).
 
+## Generator (unreleased)
+
+`agentanvil.generator.generate` turns a contract into happy-path, edge-case and policy scenarios, the same for the same seed. Details in [docs/generator.md](docs/generator.md).
+
 ## Reports (unreleased)
 
 `agentanvil.reporter.render` writes an evaluation as JSON, for CI and other tools, or as Markdown to paste in a pull request. Details in [docs/reports.md](docs/reports.md).
@@ -157,7 +161,7 @@ AgentAnvil
 │                    transport proxy: any runtime, at the HTTP boundary                 unreleased
 │                    suites recorded and replayed offline through the proxy             unreleased
 ├── Analyzer       — static analysis of agent code (AST, no LLM required)               unreleased
-├── Generator      — test scenarios from contract + agent profile                       planned (#6)
+├── Generator      — test scenarios from the contract, from templates                   unreleased
 ├── Evaluator      — objective oracle: run measures + contract checks, no LLM           unreleased
 │                    pass^k and flaky scenarios over repeated runs                      unreleased
 │                    single LLM judge with structured verdicts                          unreleased

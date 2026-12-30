@@ -65,6 +65,10 @@ def test_an_empty_contract_has_nothing_to_report() -> None:
             ("fatal", "invalid_schema", ["lookup"]),
         ),
         (
+            {"tasks": [task(oracle="llm", input_schema={"properties": []})]},
+            ("fatal", "invalid_schema", ["answer"]),
+        ),
+        (
             {"constraints": {"forbidden_patterns": ["a{4294967295}"]}},
             ("fatal", "invalid_pattern", ["forbidden_patterns"]),
         ),

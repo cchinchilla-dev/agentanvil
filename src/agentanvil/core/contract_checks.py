@@ -71,6 +71,7 @@ def _invalid_patterns(contract: AgentContract) -> Found:
 
 def _invalid_schemas(contract: AgentContract) -> Found:
     owned = [(t.output_schema, f"output_schema of task {t.id!r}", t.id) for t in contract.tasks]
+    owned += [(t.input_schema, f"input_schema of task {t.id!r}", t.id) for t in contract.tasks]
     owned += [(t.parameters, f"parameters of tool {t.name!r}", t.name) for t in contract.tools]
     for schema, owner, ref in owned:
         try:
