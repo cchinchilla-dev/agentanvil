@@ -71,6 +71,8 @@ def test_cli_help_lists_the_commands() -> None:
     assert "validate" in result.stdout
     assert "run" in result.stdout
     assert "replay" in result.stdout
+    assert "generate" in result.stdout
+    assert "analyze" in result.stdout
 
 
 def test_cli_no_args_shows_help() -> None:

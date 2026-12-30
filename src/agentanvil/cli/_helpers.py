@@ -21,7 +21,14 @@ from agentanvil.core.contracts import AgentContract, PolicyCheck
 from agentanvil.core.models import OracleType, Scenario
 from agentanvil.evaluator import SingleJudge
 from agentanvil.exceptions import AgentAnvilError, BackendError, ContractValidationError
-from agentanvil.pipeline import PipelineConfig, ProxyBoundary, SuiteResult, run_scenarios
+from agentanvil.generator import GeneratorConfig, generate
+from agentanvil.pipeline import (
+    PipelineConfig,
+    ProxyBoundary,
+    SuiteResult,
+    check_scenarios,
+    run_scenarios,
+)
 from agentanvil.reporter import ReportFormat, render
 from agentanvil.runner import SubprocessRunner
 
@@ -55,6 +62,21 @@ def load_contract(path: Path) -> AgentContract:
     if found.has_fatal:
         raise ContractValidationError(f"Contract {path} has {len(found.fatal)} fatal problems")
     return contract
+
+
+def generated(
+    contract: AgentContract, *, seed: int, max_per_category: int, categories: Sequence[str] = ()
+) -> list[Scenario]:
+    """The generator's scenarios for ``contract``; `ContractValidationError` when there are none."""
+    try:
+        fields = {"seed": seed, "max_per_category": max_per_category}
+        config = GeneratorConfig.model_validate(
+            {**fields, "categories": list(categories)} if categories else fields
+        )
+    except ValidationError as exc:
+        raise typer.BadParameter(exc.errors()[0]["msg"], param_hint="--category") from exc
+    scenarios = generate(contract, config=config)
+    return check_scenarios(scenarios, source=f"what contract {contract.name!r} generates")
 
 
 def check_agent(path: Path) -> None:

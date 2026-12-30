@@ -13,6 +13,9 @@ profile = analyze_agent("path/to/agent")  # a directory, a .py file or a templat
 print(profile.framework, [p.name for p in profile.prompts], [t.name for t in profile.tools])
 ```
 
+From the command line, `agentanvil analyze path/to/agent` prints the profile as
+JSON.
+
 ## Framework
 
 From the packages the code imports, anywhere in a file. When several match, the

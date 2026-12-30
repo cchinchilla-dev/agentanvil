@@ -54,7 +54,7 @@ def test_run_writes_its_reports_and_exits_with_0_when_it_passes(tmp_path: Path) 
     result = run(tmp_path, "--repeats", "3", "--seed", "7")
     assert result.exit_code == 0, result.output
     assert "greeter passed: pass rate 100.0%, threshold 85.0%" in result.stdout
-    assert "6 runs, cost $0.0000 without the agent's LLM calls" in result.stdout
+    assert "18 runs, cost $0.0000 without the agent's LLM calls" in result.stdout
     assert "judge" not in result.stdout
     suite = read(tmp_path)
     assert (suite.config.seed, suite.config.repeats, suite.config.ks) == (7, 3, (1, 3))
@@ -67,8 +67,28 @@ def test_run_writes_its_reports_and_exits_with_0_when_it_passes(tmp_path: Path) 
 def test_run_exits_with_1_when_the_agent_does_not_pass(tmp_path: Path) -> None:
     result = run(tmp_path, pattern="hi!")
     assert result.exit_code == 1
-    assert "greeter failed: pass rate 50.0%" in result.stdout
+    assert "greeter failed: pass rate 83.3%" in result.stdout
     assert not read(tmp_path).passed
+
+
+def test_cli_run_respects_seed_for_scenario_generation(tmp_path: Path) -> None:
+    task = {**TASK, "output_pattern": ".*", "inputs": [f"hi {i}" for i in range(6)]}
+
+    def inputs(seed: str) -> list[str]:
+        out = ("--seed", seed, "--max-per-category", "2")
+        assert run(tmp_path, *out, tasks=[task]).exit_code == 0
+        return [o.record.scenario.input for o in read(tmp_path).runs]
+
+    assert inputs("1") == inputs("1")
+    assert inputs("1") != inputs("2")
+
+
+def test_scenarios_and_a_generator_cap_are_refused_together(tmp_path: Path) -> None:
+    given = tmp_path / "scenarios.yaml"
+    given.write_text("- {id: a, input: hi, expected_behavior: x}\n", encoding="utf-8")
+    result = run(tmp_path, "--scenarios", str(given), "--max-per-category", "3")
+    assert result.exit_code == 2
+    assert "not both" in ANSI.sub("", result.stderr)
 
 
 def test_run_reads_the_scenarios_and_judges_them(

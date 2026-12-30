@@ -13,6 +13,7 @@ Project rules for contributors and AI coding assistants. Any assistant that read
 - `uv run mypy src/` — strict type check
 - `uv run agentanvil validate path/to/contract.yaml` — validate a contract
 - `uv run agentanvil run agent.py -c contract.yaml --judge openai:gpt-4.1-mini` — evaluate an agent; `agentanvil replay` repeats a recorded evaluation offline
+- `uv run agentanvil generate contract.yaml` — the scenarios `run` would generate, as YAML; `agentanvil analyze agent.py` prints what an agent's code declares
 - `uv run agentanvil proxy --log-dir recordings` — run the transport proxy ([docs/transport-proxy.md](docs/transport-proxy.md))
 
 ## Rules
@@ -54,7 +55,7 @@ Implemented (0.1.x):
 - `analyzer/` — `analyze_agent` reads an agent's code with `ast`, never importing it, into an `AgentProfile` (`profile.py`): framework (`framework.py`), prompts and entry point (`ast_walker.py`), template fields and Jinja files (`_templates.py`), tools (`_tools.py`); see [docs/analyzer.md](docs/analyzer.md)
 - `generator/` — `generate` turns an `AgentContract` into scenarios, capped per category (`generate.py`): happy paths (`happy_path.py`), edge cases, from `input_schema` too (`edge_case.py`), and policy probes (`policy.py`); see [docs/generator.md](docs/generator.md)
 - `exceptions.py` — `AgentAnvilError` hierarchy
-- `cli/main.py` — Typer CLI (`version`, `validate`, `run`, `replay`, `proxy`); what `run` and `replay` share is in `cli/_helpers.py`
+- `cli/main.py` — Typer CLI (`version`, `validate`, `run`, `replay`, `proxy`, and `generate` and `analyze` from `cli/_inspect.py`); what they share is in `cli/_helpers.py`; the extras and commit `version` shows come from `cli/_version.py`
 
 Planned (0.2.0, roadmap #18): `DockerRunner` (#7). K8sRunner comes later.
 

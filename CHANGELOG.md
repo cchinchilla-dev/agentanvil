@@ -21,6 +21,10 @@
   code 2. A task's `required_tools` are checked at run time too.
 - `agentanvil run` and `agentanvil replay` (#13): evaluate an agent from the terminal, or again
   offline from a recording, with JSON, Markdown and HTML reports and exit code 0, 1 or 2.
+- CLI wiring (#13): without `--scenarios`, `run` generates its scenarios from the contract, up to
+  `--max-per-category` each and picked by `--seed`; `generate` writes them as YAML for
+  `--scenarios`, `analyze` prints an agent's profile as JSON, and `version` lists the installed
+  extras and, for a git install, the commit.
 - Reports (#12): `reporter.render` writes a `SuiteResult` as JSON, complete and versioned, as
   Markdown for a pull request, within GitHub's comment limit, or as one HTML file with each failed
   run's trace; the readable two leave out the text a rule caught. `jinja2>=3.1` is required.

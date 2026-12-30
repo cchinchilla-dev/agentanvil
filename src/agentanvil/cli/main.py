@@ -9,6 +9,8 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
+from agentanvil.cli import _inspect
+
 app = typer.Typer(
     name="agentanvil",
     help="Testing and evaluation platform for LLM agents.",
@@ -19,10 +21,16 @@ console = Console()
 
 @app.command()
 def version() -> None:
-    """Show the installed version."""
+    """Show the installed version, its extras and, from a git install, its commit."""
     from agentanvil import __version__
+    from agentanvil.cli import _version
 
     console.print(f"agentanvil {__version__}")
+    extras = ", ".join(_version.installed_extras()) or "none"
+    console.print(f"extras: {extras}", soft_wrap=True)
+    found = _version.commit()
+    if found is not None:
+        console.print(f"commit: {found[:12]}")
 
 
 @app.command()
@@ -84,7 +92,10 @@ def run(
         None,
         exists=True,
         dir_okay=False,
-        help="YAML list of scenarios. By default, one per input of the contract's tasks.",
+        help="YAML list of scenarios. By default, generated from the contract.",
+    ),
+    max_per_category: int | None = typer.Option(
+        None, min=1, help="Generated scenarios per category, past it only to cover. [default: 10]"
     ),
     judge: str | None = typer.Option(
         None, metavar="PROVIDER:MODEL", help="LLM judge, such as openai:gpt-4.1-mini."
@@ -125,16 +136,13 @@ def run(
     from agentanvil.backends.direct import DirectBackend
     from agentanvil.cli import _helpers
     from agentanvil.evaluator import SingleJudge
-    from agentanvil.pipeline import (
-        PipelineConfig,
-        ProxyBoundary,
-        default_scenarios,
-        load_scenarios,
-    )
+    from agentanvil.pipeline import PipelineConfig, ProxyBoundary, load_scenarios
 
     _helpers.check_agent(agent)
     if judge is not None and no_judge:
         raise typer.BadParameter("use --judge or --no-judge, not both")
+    if scenarios is not None and max_per_category is not None:
+        raise typer.BadParameter("use --scenarios or --max-per-category, not both")
     try:
         config = PipelineConfig(
             repeats=repeats,
@@ -149,7 +157,10 @@ def run(
         raise typer.BadParameter(f"{first['loc'][0]}: {first['msg']}") from exc
     with _helpers.exit_on_error():
         loaded = _helpers.load_contract(contract)
-        suite = default_scenarios(loaded) if scenarios is None else load_scenarios(scenarios)
+        if scenarios is None:
+            suite = _helpers.generated(loaded, seed=seed, max_per_category=max_per_category or 10)
+        else:
+            suite = load_scenarios(scenarios)
         judged = _helpers.needs_judge(loaded, suite)
         if judged and judge is None and not no_judge:
             raise typer.BadParameter(
@@ -254,6 +265,10 @@ def proxy(
         console.print("Stopped.")
     finally:
         server.server_close()
+
+
+app.command()(_inspect.generate)
+app.command()(_inspect.analyze)
 
 
 if __name__ == "__main__":

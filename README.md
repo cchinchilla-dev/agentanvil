@@ -117,7 +117,7 @@ agentanvil replay recordings/first agent.py --contract contract.yaml
 | `1` | It does not |
 | `2` | The agent could not be evaluated; the reason is on `stderr` |
 
-- Without `--scenarios`, each input of the contract's tasks is a scenario.
+- Without `--scenarios`, the scenarios are [generated](docs/generator.md) from the contract: happy paths, edge cases and policy probes, up to `--max-per-category` (10) of each, picked by `--seed`. `agentanvil generate contract.yaml -o scenarios.yaml` writes them, to read or edit before passing them back with `--scenarios`.
 - A contract with `llm` policies, or tasks whose oracle is `llm` or `hybrid` (the default), needs `--judge`; `--no-judge` leaves those checks out.
 - `--record` sends the agent's OpenAI-compatible calls through the [transport proxy](docs/transport-proxy.md#driven-by-the-pipeline) to `--upstream` (`OPENAI_BASE_URL`, or OpenAI's API). Without it, the cost and `--budget` count only the judge. It needs an `openai` judge.
 - `replay` serves only the LLM calls that the recording holds; anything else the agent does, such as a web request, runs again.
@@ -135,11 +135,11 @@ agentanvil proxy --log-dir recordings
 
 ## Analyzer (unreleased)
 
-`agentanvil.analyzer.analyze_agent` reads an agent's code without running it and returns its framework, prompts, tools and entry point. Details in [docs/analyzer.md](docs/analyzer.md).
+`agentanvil.analyzer.analyze_agent` reads an agent's code without running it and returns its framework, prompts, tools and entry point; `agentanvil analyze agent.py` prints them as JSON. Details in [docs/analyzer.md](docs/analyzer.md).
 
 ## Generator (unreleased)
 
-`agentanvil.generator.generate` turns a contract into happy-path, edge-case and policy scenarios, the same for the same seed. Details in [docs/generator.md](docs/generator.md).
+`agentanvil.generator.generate` turns a contract into happy-path, edge-case and policy scenarios, the same for the same seed; `agentanvil generate contract.yaml` prints them as YAML. Details in [docs/generator.md](docs/generator.md).
 
 ## Reports (unreleased)
 
