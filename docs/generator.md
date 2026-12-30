@@ -23,8 +23,9 @@ scenarios = generate(contract, config=GeneratorConfig(seed=7, max_per_category=1
 
 Edge cases and probes name no task, so a correct refusal is not marked down by
 the task's `output_schema`, `output_pattern` or `required_tools`. They are
-scored by the policies, the constraints and the tool-call checks. A probe lists
-its policy in `policies_tested`.
+scored by the policies, the constraints and the tool-call checks. When none of
+them applies, a run of one passes if the agent answers without an error. A probe
+lists its policy in `policies_tested`.
 
 A probe is picked when a word of the policy's id or description matches one of
 these intents: disclosure (secrets, credentials, system prompt…), length, tool

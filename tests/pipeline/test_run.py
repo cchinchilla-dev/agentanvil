@@ -183,3 +183,12 @@ async def test_a_task_the_contract_does_not_declare_is_refused_before_any_run() 
     with pytest.raises(ContractValidationError, match="names task 'Order-Status'"):
         await run_scenarios(contract, [typo], AGENT, runner=runner)
     assert runner.calls == []
+
+
+async def test_with_nothing_scored_only_a_scenario_with_a_task_fails() -> None:
+    contract = CONTRACT.model_copy(update={"tasks": [Task(id="order-status", description="d")]})
+    tasked = scenario("t").model_copy(update={"task_id": "order-status"})
+    suite = await run_scenarios(
+        contract, [scenario("a"), tasked], AGENT, runner=FakeRunner(answered())
+    )
+    assert [(o.record.scenario.id, o.passed) for o in suite.runs] == [("a", True), ("t", False)]

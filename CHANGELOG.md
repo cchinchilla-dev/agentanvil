@@ -113,6 +113,8 @@
   that stops at the last chunk still leaves a recording (#22).
 
 ### Fixed
+- A run of a scenario with no task that nothing scores passes when the agent answers without an
+  error, instead of failing with a composite of 0.0; a run of a task still fails (#100).
 - `DirectBackend` keeps the client's 60 s timeout when a call sets none, and a response or price it
   cannot read, streamed or not, or one with a negative token count, is a `BackendError`
   (`PricingError`, still a `KeyError`), not a traceback (#8).

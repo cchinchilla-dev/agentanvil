@@ -146,7 +146,12 @@ async def _run_one(
     objective = evaluate_objective(record, contract)
     judged = await _judged(judge, boundary, record, contract, repeat=repeat, errored=errored)
     score, passed = verdict(
-        objective, judged, contract, threshold=config.threshold, errored=errored
+        objective,
+        judged,
+        contract,
+        threshold=config.threshold,
+        errored=errored,
+        tasked=scenario.task_id is not None,
     )
     return RunOutcome(
         record=record.model_copy(update={"score": score}),

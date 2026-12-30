@@ -17,23 +17,25 @@ def verdict(
     *,
     threshold: float,
     errored: bool,
+    tasked: bool = True,
 ) -> tuple[ScoreBreakdown, bool]:
     """Score breakdown of one run and whether it passes.
 
     The composite is the mean of the layers that have a score, objective and
-    judge; with none, it is 0.0 and the run fails. A run passes when its
-    composite reaches ``threshold`` (see `reaches`) and it has no critical finding: a rule
-    finding of critical severity, or a judge ``fail`` on a critical policy. An
-    errored run, one with an error step, fails with a composite of 0.0.
+    judge; with none, it is 0.0. A run passes when its composite reaches
+    ``threshold`` (see `reaches`) and it has no critical finding: a rule finding
+    of critical severity, or a judge ``fail`` on a critical policy. With no layer
+    scored, a run of a task (``tasked``) fails, and a run of a scenario with no
+    task passes: it ran without failing. An errored run, one with an error step,
+    fails with a composite of 0.0.
     """
     judged = judge.score if judge is not None else None
     layers = [score for score in (objective.score, judged) if score is not None]
     composite = sum(layers) / len(layers) if layers and not errored else 0.0
     breakdown = ScoreBreakdown(objective=objective.score, llm_judge=judged, composite=composite)
     passed = (
-        bool(layers)
-        and not errored
-        and reaches(composite, threshold)
+        not errored
+        and (reaches(composite, threshold) if layers else not tasked)
         and not _critical(objective, judge, contract)
     )
     return breakdown, passed
