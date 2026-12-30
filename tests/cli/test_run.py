@@ -67,7 +67,7 @@ def test_run_writes_its_reports_and_exits_with_0_when_it_passes(tmp_path: Path) 
 def test_run_exits_with_1_when_the_agent_does_not_pass(tmp_path: Path) -> None:
     result = run(tmp_path, pattern="hi!")
     assert result.exit_code == 1
-    assert "greeter failed: pass rate 83.3%" in result.stdout
+    assert "greeter failed: pass rate 50.0%" in result.stdout
     assert not read(tmp_path).passed
 
 
@@ -120,6 +120,30 @@ def test_no_judge_says_what_was_not_checked(tmp_path: Path) -> None:
     result = run(tmp_path, "--no-judge", policies=[POLITE])
     assert result.exit_code == 0
     assert "without a judge: its policies and tasks were not checked" in result.stdout
+
+
+def test_a_suite_with_nothing_scored_exits_with_2(tmp_path: Path) -> None:
+    given = tmp_path / "scenarios.yaml"
+    given.write_text(
+        "- {id: a, input: hi, expected_behavior: x, category: edge_case}\n", encoding="utf-8"
+    )
+    result = run(tmp_path, "--scenarios", str(given))
+    assert result.exit_code == 2
+    assert "No scenario was scored" in result.stderr
+    assert not (tmp_path / "out" / "report.json").exists()
+
+
+def test_unscored_scenarios_are_counted_apart(tmp_path: Path) -> None:
+    given = tmp_path / "scenarios.yaml"
+    lines = [
+        "- {id: t, input: hi, expected_behavior: x, task_id: greet, category: happy_path}",
+        "- {id: a, input: hi, expected_behavior: x, category: edge_case}",
+    ]
+    given.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    result = run(tmp_path, "--scenarios", str(given))
+    assert result.exit_code == 0, result.output
+    assert "1 scenarios with no task that nothing checks: not scored" in result.stdout
+    assert read(tmp_path).unscored == ["a"]
 
 
 @pytest.mark.parametrize(

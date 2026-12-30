@@ -16,6 +16,7 @@ from agentanvil.core.run_record import RunMetadata, RunRecord
 from agentanvil.core.traces import Trace
 from agentanvil.evaluator import SingleJudge, evaluate_objective, summarize_repeats
 from agentanvil.evaluator.judge_types import JudgeResult
+from agentanvil.exceptions import ContractValidationError
 from agentanvil.pipeline.config import PipelineConfig, contract_hash, default_timeout_ms, run_id
 from agentanvil.pipeline.llm_boundary import ProxyBoundary
 from agentanvil.pipeline.results import RunOutcome, SuiteResult
@@ -41,9 +42,11 @@ async def run_scenarios(
     one run at a time. A run that errors (timeout, non-zero exit, output off
     the protocol) fails without a judge call. With ``config.budget_usd`` set,
     no round starts once the spend has reached it, and the pass^k orders above
-    the rounds done are dropped (pass^1 when none is left). Raises
-    `ContractValidationError` when `check_scenarios` refuses the scenarios;
-    errors of the judge's backend propagate.
+    the rounds done are dropped (pass^1 when none is left). A scenario with no
+    task whose runs nothing scored and none errored is left out of the pass
+    rate, pass^k and flaky scenarios, and listed in ``unscored``. Raises
+    `ContractValidationError` when `check_scenarios` refuses the scenarios or
+    no scenario was scored; errors of the judge's backend propagate.
 
     With ``boundary``, an open `ProxyBoundary`, the agent's and the judge's
     LLM calls go through the transport proxy and become ``llm_call`` steps:
@@ -82,18 +85,41 @@ async def run_scenarios(
             spent += _cost(outcome)
     rounds = runs[-1].repeat + 1
     ks = tuple(k for k in config.ks if k <= rounds) or (1,)
-    verdicts = {s.id: [o.passed for o in runs if o.record.scenario.id == s.id] for s in scenarios}
-    summary = summarize_repeats(verdicts, ks, seed=config.seed)
+    unscored = [s.id for s in scenarios if _unscored(s, runs)]
+    verdicts = {
+        s.id: [o.passed for o in runs if o.record.scenario.id == s.id]
+        for s in scenarios
+        if s.id not in unscored
+    }
     if boundary is not None:
         boundary.close_suite()
+    if not verdicts:
+        raise ContractValidationError(
+            f"No scenario was scored: nothing in contract {contract.name!r} applies to them"
+        )
+    summary = summarize_repeats(verdicts, ks, seed=config.seed)
     return SuiteResult(
         contract_hash=suite_hash,
         config=config,
         runs=runs,
         summary=summary,
+        unscored=unscored,
         cost_usd=spent,
         stopped_by_budget=stopped,
         passed=reaches(summary.pass_rate.value, config.threshold),
+    )
+
+
+def _unscored(scenario: Scenario, runs: Sequence[RunOutcome]) -> bool:
+    """Whether ``scenario`` has no task, and no layer scored and no error ended any of its runs."""
+    if scenario.task_id is not None:
+        return False
+    return not any(
+        o.record.score.objective is not None
+        or o.record.score.llm_judge is not None
+        or any(step.type == "error" for step in o.record.trace.steps)
+        for o in runs
+        if o.record.scenario.id == scenario.id
     )
 
 

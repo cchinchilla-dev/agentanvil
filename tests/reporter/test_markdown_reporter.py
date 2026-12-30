@@ -136,6 +136,15 @@ async def test_a_passing_suite_has_no_failed_runs_section() -> None:
     assert "Failed runs" not in text
 
 
+async def test_scenarios_left_out_of_the_pass_rate_are_counted_in_both_reports() -> None:
+    suite = await run_suite({"name": "a", "policies": [NO_CARDS]}, answered("fine"))
+    note = "Not scored, left out of the pass rate: 2 scenarios with no task that nothing checks."
+    assert note not in render(suite, ReportFormat.MARKDOWN)
+    unscored = suite.model_copy(update={"unscored": ["e1", "e2"]})
+    assert f"- {note}" in render(unscored, ReportFormat.MARKDOWN)
+    assert note in render(unscored, ReportFormat.HTML)
+
+
 async def test_a_suite_stopped_by_its_budget_says_after_how_many_rounds() -> None:
     config = PipelineConfig(repeats=5, budget_usd=Decimal("0.0000001"))
     policies = [{"id": "polite", "description": "Be polite.", "check": "llm"}]

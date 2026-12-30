@@ -21,10 +21,10 @@
   code 2. A task's `required_tools` are checked at run time too.
 - `agentanvil run` and `agentanvil replay` (#13): evaluate an agent from the terminal, or again
   offline from a recording, with JSON, Markdown and HTML reports and exit code 0, 1 or 2.
-- CLI wiring (#13): without `--scenarios`, `run` generates its scenarios from the contract, up to
-  `--max-per-category` each and picked by `--seed`; `generate` writes them as YAML for
-  `--scenarios`, `analyze` prints an agent's profile as JSON, and `version` lists the installed
-  extras and, for a git install, the commit.
+- CLI wiring (#13): without `--scenarios`, `run` generates its scenarios from the contract,
+  `--max-per-category` of each (more only to cover every task, policy and edge kind) and picked by
+  `--seed`; `generate` writes them as YAML for `--scenarios`, `analyze` prints an agent's profile
+  as JSON, and `version` lists the installed extras and, for a git install, the commit.
 - Reports (#12): `reporter.render` writes a `SuiteResult` as JSON, complete and versioned, as
   Markdown for a pull request, within GitHub's comment limit, or as one HTML file with each failed
   run's trace; the readable two leave out the text a rule caught. `jinja2>=3.1` is required.
@@ -119,6 +119,9 @@
 ### Fixed
 - A run of a scenario with no task that nothing scores passes when the agent answers without an
   error, instead of failing with a composite of 0.0; a run of a task still fails (#100).
+- A scenario with no task that nothing scores and that did not error is left out of the pass
+  rate, pass^k and flaky scenarios and listed in `SuiteResult.unscored`, so it no longer raises
+  the pass rate; a suite with nothing scored is a `ContractValidationError`, exit 2 (#101).
 - `DirectBackend` keeps the client's 60 s timeout when a call sets none, and a response or price it
   cannot read, streamed or not, or one with a negative token count, is a `BackendError`
   (`PricingError`, still a `KeyError`), not a traceback (#8).

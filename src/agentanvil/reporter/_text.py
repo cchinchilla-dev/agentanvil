@@ -101,7 +101,7 @@ def scores(record: RunRecord) -> dict[str, str]:
 
 
 def notes(result: SuiteResult) -> list[str]:
-    """What qualifies the figures: threshold, size, cost, budget and missing prices."""
+    """What qualifies the figures: threshold, size, cost, budget, missing prices, unscored."""
     scenarios, config = len(result.summary.scenarios), result.config
     rounds = result.runs[-1].repeat + 1
     lines = [
@@ -117,7 +117,16 @@ def notes(result: SuiteResult) -> list[str]:
         lines.append(f"Judge calls without a known price, counted as $0: {unpriced}.")
     if scenarios < FEW_SCENARIOS:
         lines.append(f"The intervals are approximate with under {FEW_SCENARIOS} scenarios.")
+    if result.unscored:
+        lines.append(unscored(result))
     return lines
+
+
+def unscored(result: SuiteResult) -> str:
+    """The line that says which scenarios the pass rate leaves out."""
+    count = len(result.unscored)
+    left_out = f"{count} scenarios with no task that nothing checks"
+    return f"Not scored, left out of the pass rate: {left_out}."
 
 
 def environment(result: SuiteResult) -> dict[str, str]:

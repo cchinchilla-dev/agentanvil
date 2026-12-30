@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 from pathlib import Path
 
-from agentanvil.core.contracts import AgentContract, Policy
+from agentanvil.core.contracts import AgentContract, Policy, PolicyCheck
 from agentanvil.core.models import Scenario, ScenarioCategory
 from agentanvil.evaluator import SingleJudge
 from agentanvil.pipeline import PipelineConfig, run_scenarios
@@ -13,7 +13,8 @@ from tests.evaluator.judges import PASS, JudgeBackend, answer
 from tests.pipeline.fakes import FakeRunner, answered
 
 AGENT = Path("agent.py")
-CONTRACT = AgentContract(name="r", policies=[Policy(id="polite", description="Be polite.")])
+CARD = Policy(id="no-card", description="No cards.", check=PolicyCheck.RULE, pattern=r"\d{16}")
+CONTRACT = AgentContract(name="r", policies=[Policy(id="polite", description="Be polite."), CARD])
 SCENARIOS = [
     Scenario(id=sid, input="hi", expected_behavior="x", category=ScenarioCategory.HAPPY_PATH)
     for sid in ("a", "b")

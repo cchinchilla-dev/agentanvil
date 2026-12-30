@@ -23,6 +23,15 @@ Path("report.html").write_text(render(suite, ReportFormat.HTML), encoding="utf-8
 `agentanvil run` and `agentanvil replay` write all three, as `report.json`,
 `report.md` and `report.html`. SARIF raises `NotImplementedError`.
 
+## What the pass rate counts
+
+The pass rate, pass^k and flaky scenarios are taken over the scored scenarios. A
+scenario with no task whose runs nothing scored and none errored, such as an
+edge case on a contract with no rule policy, constraint or judge, is left out of
+them and listed in `unscored`; the Markdown and HTML reports count it in a note.
+A suite in which no scenario was scored raises `ContractValidationError`, exit 2
+from the command line, and writes no report.
+
 ## JSON
 
 The fields of `SuiteResult` with sorted keys, plus `format_version`, which goes

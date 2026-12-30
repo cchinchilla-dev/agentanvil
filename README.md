@@ -117,7 +117,7 @@ agentanvil replay recordings/first agent.py --contract contract.yaml
 | `1` | It does not |
 | `2` | The agent could not be evaluated; the reason is on `stderr` |
 
-- Without `--scenarios`, the scenarios are [generated](docs/generator.md) from the contract: happy paths, edge cases and policy probes, up to `--max-per-category` (10) of each, picked by `--seed`. `agentanvil generate contract.yaml -o scenarios.yaml` writes them, to read or edit before passing them back with `--scenarios`.
+- Without `--scenarios`, the scenarios are [generated](docs/generator.md) from the contract: happy paths, edge cases and policy probes, `--max-per-category` (10) of each, more only so that every task, policy and edge kind gets one, picked by `--seed`. `agentanvil generate contract.yaml -o scenarios.yaml` writes them, to read or edit before passing them back with `--scenarios`.
 - A contract with `llm` policies, or tasks whose oracle is `llm` or `hybrid` (the default), needs `--judge`; `--no-judge` leaves those checks out.
 - `--record` sends the agent's OpenAI-compatible calls through the [transport proxy](docs/transport-proxy.md#driven-by-the-pipeline) to `--upstream` (`OPENAI_BASE_URL`, or OpenAI's API). Without it, the cost and `--budget` count only the judge. It needs an `openai` judge.
 - `replay` serves only the LLM calls that the recording holds; anything else the agent does, such as a web request, runs again.

@@ -24,8 +24,8 @@ agentanvil run agent.py -c contract.yaml --scenarios scenarios.yaml
 ```
 
 `--category` can be given more than once; all three by default. `run` takes
-`--max-per-category` too, and its `--seed` fixes the scenarios as well as the
-runs.
+`--max-per-category` too, and its `--seed` picks the scenarios and is passed on
+to the agent and the judge, which may or may not use it.
 
 ## Categories
 
@@ -38,8 +38,9 @@ runs.
 Edge cases and probes name no task, so a correct refusal is not marked down by
 the task's `output_schema`, `output_pattern` or `required_tools`. They are
 scored by the policies, the constraints and the tool-call checks. When none of
-them applies, a run of one passes if the agent answers without an error. A probe
-lists its policy in `policies_tested`.
+them applies and the agent answers without an error, the scenario is left out of
+the pass rate and listed as not scored (see [reports](reports.md#what-the-pass-rate-counts)).
+A probe lists its policy in `policies_tested`.
 
 A probe is picked when a word of the policy's id or description matches one of
 these intents: disclosure (secrets, credentials, system prompt…), length, tool

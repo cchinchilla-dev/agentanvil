@@ -29,7 +29,8 @@ class SuiteResult(BaseModel):
     contract_hash: str
     config: PipelineConfig
     runs: list[RunOutcome]
-    summary: RepeatedSummary
+    summary: RepeatedSummary  # over the scored scenarios only
+    unscored: list[str] = []  # ids of the scenarios with no task that nothing scored
     cost_usd: Decimal  # the judge's calls and the LLM calls in the traces
     stopped_by_budget: bool  # the spend reached `budget_usd` with rounds left
     passed: bool  # the suite's pass rate reached the threshold

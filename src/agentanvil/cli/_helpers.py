@@ -201,6 +201,9 @@ def finish(result: SuiteResult, out_dir: Path, *, judged: bool, agent_cost: bool
         typer.echo(f"  stopped by the budget after {result.runs[-1].repeat + 1} rounds")
     if not judged:
         typer.echo("  without a judge: its policies and tasks were not checked")
+    if result.unscored:
+        count = len(result.unscored)
+        typer.echo(f"  {count} scenarios with no task that nothing checks: not scored")
     typer.echo(f"  reports in {out_dir}")
     if not result.passed:
         raise typer.Exit(1)

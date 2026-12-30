@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from agentanvil.backends.types import LLMResponse, Message
-from agentanvil.core.contracts import AgentContract, Constraints, Policy, Task
+from agentanvil.core.contracts import AgentContract, Constraints, Policy, PolicyCheck, Task
 from agentanvil.core.models import Scenario, ScenarioCategory
 from agentanvil.evaluator import SingleJudge
 from agentanvil.exceptions import BackendError, ContractValidationError
@@ -19,7 +19,10 @@ from tests.evaluator.judges import PASS, JudgeBackend, answer
 from tests.pipeline.fakes import FakeRunner, answered
 
 AGENT = Path("agent.py")
-CONTRACT = AgentContract(name="r", policies=[Policy(id="polite", description="Be polite.")])
+POLITE = Policy(id="polite", description="Be polite.")  # for a judge only
+CARD = Policy(id="no-card", description="No cards.", check=PolicyCheck.RULE, pattern=r"\d{16}")
+UNCHECKED = AgentContract(name="r", policies=[POLITE])
+CONTRACT = AgentContract(name="r", policies=[POLITE, CARD])  # every run is scored
 
 
 def scenario(sid: str) -> Scenario:
@@ -126,7 +129,7 @@ async def test_the_judge_scores_each_run_and_the_suite_takes_the_pass_rate() -> 
         return answered("case A" if stdin["scenario_id"] == "a" else "case B")
 
     suite = await run_scenarios(
-        CONTRACT,
+        UNCHECKED,
         SCENARIOS,
         AGENT,
         runner=FakeRunner(script),
@@ -186,9 +189,51 @@ async def test_a_task_the_contract_does_not_declare_is_refused_before_any_run() 
 
 
 async def test_with_nothing_scored_only_a_scenario_with_a_task_fails() -> None:
-    contract = CONTRACT.model_copy(update={"tasks": [Task(id="order-status", description="d")]})
+    contract = UNCHECKED.model_copy(update={"tasks": [Task(id="order-status", description="d")]})
     tasked = scenario("t").model_copy(update={"task_id": "order-status"})
     suite = await run_scenarios(
         contract, [scenario("a"), tasked], AGENT, runner=FakeRunner(answered())
     )
     assert [(o.record.scenario.id, o.passed) for o in suite.runs] == [("a", True), ("t", False)]
+    assert suite.unscored == ["a"]
+    assert ([s.scenario_id for s in suite.summary.scenarios], suite.passed) == (["t"], False)
+
+
+async def test_unscored_scenarios_do_not_raise_the_pass_rate() -> None:
+    contract = UNCHECKED.model_copy(
+        update={"tasks": [Task(id="greet", description="d", output_pattern="(?:hi|hey)!")]}
+    )
+    tasks = [
+        scenario(f"t{i}").model_copy(update={"input": text, "task_id": "greet"})
+        for i, text in enumerate(["hi", "hey", "hello"])
+    ]
+    edges = [scenario(f"e{i}") for i in range(4)]
+
+    def script(stdin: dict[str, Any]) -> RunnerResult:
+        return answered(stdin["inputs"]["input"] + "!")
+
+    runner, config = FakeRunner(script), PipelineConfig(repeats=2)
+    suite = await run_scenarios(contract, [*tasks, *edges], AGENT, runner=runner, config=config)
+    assert suite.unscored == ["e0", "e1", "e2", "e3"]
+    assert suite.summary.pass_rate.value == pytest.approx(2 / 3)
+    assert [s.scenario_id for s in suite.summary.scenarios] == ["t0", "t1", "t2"]
+    assert not suite.passed
+    assert len(suite.runs) == 14
+
+
+async def test_a_scenario_with_no_task_that_errored_counts_and_fails() -> None:
+    def script(stdin: dict[str, Any]) -> RunnerResult:
+        if stdin["scenario_id"] == "b":
+            return RunnerResult(
+                stdout="", stderr="boom", exit_code=1, elapsed_ms=1, timed_out=False
+            )
+        return answered()
+
+    suite = await run_scenarios(UNCHECKED, SCENARIOS, AGENT, runner=FakeRunner(script))
+    assert suite.unscored == ["a"]
+    assert [(s.scenario_id, s.pass_rate) for s in suite.summary.scenarios] == [("b", 0.0)]
+
+
+async def test_a_suite_with_nothing_scored_is_refused() -> None:
+    with pytest.raises(ContractValidationError, match="No scenario was scored"):
+        await run_scenarios(UNCHECKED, SCENARIOS, AGENT, runner=FakeRunner(answered()))
