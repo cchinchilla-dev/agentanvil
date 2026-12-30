@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import anyio
 import pytest
 from typer.testing import CliRunner, Result
 
@@ -18,6 +19,7 @@ from agentanvil.cli.main import app
 from agentanvil.pipeline import SuiteResult
 from agentanvil.record_replay import MockBackend
 from tests.fixtures import toy
+from tests.pipeline.test_run import without_verdicts
 
 AGENT = """
 import json, sys
@@ -122,6 +124,16 @@ def test_no_judge_says_what_was_not_checked(tmp_path: Path) -> None:
     assert "without a judge: its policies and tasks were not checked" in result.stdout
 
 
+def test_the_summary_says_why_the_judge_left_scenarios_unscored(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    suite = anyio.run(without_verdicts)
+    _helpers.finish(suite, tmp_path, judged=True, agent_cost=True)
+    out = capsys.readouterr().out
+    assert "1 scenarios with no task that nothing scored, out of the pass rate" in out
+    assert "in their runs, the judge gave no verdict in 1 calls, the first: no verdict" in out
+
+
 def test_a_suite_with_nothing_scored_exits_with_2(tmp_path: Path) -> None:
     given = tmp_path / "scenarios.yaml"
     given.write_text(
@@ -142,7 +154,7 @@ def test_unscored_scenarios_are_counted_apart(tmp_path: Path) -> None:
     given.write_text("\n".join(lines) + "\n", encoding="utf-8")
     result = run(tmp_path, "--scenarios", str(given))
     assert result.exit_code == 0, result.output
-    assert "1 scenarios with no task that nothing checks: not scored" in result.stdout
+    assert "1 scenarios with no task that nothing scored, out of the pass rate" in result.stdout
     assert read(tmp_path).unscored == ["a"]
 
 

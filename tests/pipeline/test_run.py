@@ -9,11 +9,25 @@ from typing import Any
 import pytest
 
 from agentanvil.backends.types import LLMResponse, Message
-from agentanvil.core.contracts import AgentContract, Constraints, Policy, PolicyCheck, Task
+from agentanvil.core.contracts import (
+    AgentContract,
+    Constraints,
+    OracleType,
+    Policy,
+    PolicyCheck,
+    Task,
+)
 from agentanvil.core.models import Scenario, ScenarioCategory
 from agentanvil.evaluator import SingleJudge
 from agentanvil.exceptions import BackendError, ContractValidationError
-from agentanvil.pipeline import PipelineConfig, contract_hash, run_id, run_scenarios
+from agentanvil.pipeline import (
+    PipelineConfig,
+    SuiteResult,
+    contract_hash,
+    run_id,
+    run_scenarios,
+)
+from agentanvil.reporter import ReportFormat, render
 from agentanvil.runner import RunnerResult
 from tests.evaluator.judges import PASS, JudgeBackend, answer
 from tests.pipeline.fakes import FakeRunner, answered
@@ -237,3 +251,30 @@ async def test_a_scenario_with_no_task_that_errored_counts_and_fails() -> None:
 async def test_a_suite_with_nothing_scored_is_refused() -> None:
     with pytest.raises(ContractValidationError, match="No scenario was scored"):
         await run_scenarios(UNCHECKED, SCENARIOS, AGENT, runner=FakeRunner(answered()))
+
+
+NO_VERDICT = "no verdict: the judge called no tool and returned no text"
+
+
+async def test_a_judge_without_verdicts_is_named_when_nothing_was_scored() -> None:
+    judge = SingleJudge(JudgeBackend(answer()), "j")
+    with pytest.raises(ContractValidationError, match="judge gave no verdict in 2 calls"):
+        await run_scenarios(UNCHECKED, SCENARIOS, AGENT, runner=FakeRunner(answered()), judge=judge)
+
+
+async def without_verdicts() -> SuiteResult:
+    """A task scenario a rule scores and one with no task, under a judge that gives no verdict."""
+    task = Task(id="greet", description="d", oracle=OracleType.RULE, output_pattern="ok")
+    contract = UNCHECKED.model_copy(update={"tasks": [task]})
+    tasked = scenario("t").model_copy(update={"task_id": "greet"})
+    judge = SingleJudge(JudgeBackend(answer()), "j")
+    return await run_scenarios(
+        contract, [tasked, scenario("a")], AGENT, runner=FakeRunner(answered()), judge=judge
+    )
+
+
+async def test_the_judge_errors_of_unscored_scenarios_reach_the_report() -> None:
+    suite = await without_verdicts()
+    assert (suite.unscored, suite.judge_errors()) == (["a"], [NO_VERDICT])
+    note = f"In their runs, the judge gave no verdict in 1 calls, the first: {NO_VERDICT}."
+    assert note in render(suite, ReportFormat.MARKDOWN)

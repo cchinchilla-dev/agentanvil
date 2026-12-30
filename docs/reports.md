@@ -29,8 +29,10 @@ The pass rate, pass^k and flaky scenarios are taken over the scored scenarios. A
 scenario with no task whose runs nothing scored and none errored, such as an
 edge case on a contract with no rule policy, constraint or judge, is left out of
 them and listed in `unscored`; the Markdown and HTML reports count it in a note.
-A suite in which no scenario was scored raises `ContractValidationError`, exit 2
-from the command line, and writes no report.
+When a judge was asked and gave no verdict, the note, like the error below,
+says in how many calls and why the first failed. A suite in which no scenario
+was scored raises `ContractValidationError`, exit 2 from the command line, and
+writes no report.
 
 ## JSON
 

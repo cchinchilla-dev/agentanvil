@@ -29,6 +29,7 @@ from agentanvil.pipeline import (
     check_scenarios,
     run_scenarios,
 )
+from agentanvil.pipeline.results import no_verdict
 from agentanvil.reporter import ReportFormat, render
 from agentanvil.runner import SubprocessRunner
 
@@ -203,7 +204,9 @@ def finish(result: SuiteResult, out_dir: Path, *, judged: bool, agent_cost: bool
         typer.echo("  without a judge: its policies and tasks were not checked")
     if result.unscored:
         count = len(result.unscored)
-        typer.echo(f"  {count} scenarios with no task that nothing checks: not scored")
+        typer.echo(f"  {count} scenarios with no task that nothing scored, out of the pass rate")
+        if errors := result.judge_errors():
+            typer.echo(f"  in their runs, {no_verdict(errors)}")
     typer.echo(f"  reports in {out_dir}")
     if not result.passed:
         raise typer.Exit(1)

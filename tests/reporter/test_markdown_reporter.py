@@ -138,7 +138,7 @@ async def test_a_passing_suite_has_no_failed_runs_section() -> None:
 
 async def test_scenarios_left_out_of_the_pass_rate_are_counted_in_both_reports() -> None:
     suite = await run_suite({"name": "a", "policies": [NO_CARDS]}, answered("fine"))
-    note = "Not scored, left out of the pass rate: 2 scenarios with no task that nothing checks."
+    note = "Not scored, left out of the pass rate: 2 scenarios with no task that nothing scored."
     assert note not in render(suite, ReportFormat.MARKDOWN)
     unscored = suite.model_copy(update={"unscored": ["e1", "e2"]})
     assert f"- {note}" in render(unscored, ReportFormat.MARKDOWN)

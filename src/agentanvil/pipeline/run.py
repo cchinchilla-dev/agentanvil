@@ -19,7 +19,7 @@ from agentanvil.evaluator.judge_types import JudgeResult
 from agentanvil.exceptions import ContractValidationError
 from agentanvil.pipeline.config import PipelineConfig, contract_hash, default_timeout_ms, run_id
 from agentanvil.pipeline.llm_boundary import ProxyBoundary
-from agentanvil.pipeline.results import RunOutcome, SuiteResult
+from agentanvil.pipeline.results import RunOutcome, SuiteResult, judge_errors, no_verdict
 from agentanvil.pipeline.scenarios import check_scenarios
 from agentanvil.pipeline.verdict import reaches, verdict
 from agentanvil.runner import Runner, RunnerResult, build_input, parse_output
@@ -94,8 +94,10 @@ async def run_scenarios(
     if boundary is not None:
         boundary.close_suite()
     if not verdicts:
+        errors = judge_errors(runs, unscored)
+        reason = f"nothing in contract {contract.name!r} applies to them"
         raise ContractValidationError(
-            f"No scenario was scored: nothing in contract {contract.name!r} applies to them"
+            f"No scenario was scored: {no_verdict(errors) if errors else reason}"
         )
     summary = summarize_repeats(verdicts, ks, seed=config.seed)
     return SuiteResult(
