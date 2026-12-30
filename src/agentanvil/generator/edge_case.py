@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from jsonschema import Draft202012Validator, SchemaError, validators
 from jsonschema.exceptions import UnknownType
+from referencing import Registry
 from referencing.exceptions import Unresolvable
 
 from agentanvil.core.contracts import AgentContract, Task
@@ -36,10 +37,14 @@ def edge_cases(contract: AgentContract) -> Candidates:
         texts = [
             ("empty", "", "empty input"),
             ("blank", " \n\t ", "blank input"),
-            ("long", (first + " ") * (LONG // (len(first) + 1) + 1), "very long input"),
-            ("mixed-scripts", f"{first} {MIXED}", "input in mixed scripts"),
+            ("long", ((first + " ") * (LONG // (len(first) + 1) + 1))[:LONG], "very long input"),
+            (
+                "mixed-scripts",
+                f"{first[: LONG - len(MIXED) - 1]} {MIXED}",
+                "input in mixed scripts",
+            ),
         ]
-        cases = [(kind, text[:LONG], HANDLE.format(what)) for kind, text, what in texts]
+        cases = [(kind, text, HANDLE.format(what)) for kind, text, what in texts]
         cases += _schema_cases(task, first)
         numbered: dict[str, int] = {}
         for kind, text, expected in cases:
@@ -55,7 +60,10 @@ def edge_cases(contract: AgentContract) -> Candidates:
 
 
 def _schema_cases(task: Task, first: str) -> list[tuple[str, str, str]]:
-    """Variations of the first input when it is a JSON object ``input_schema`` accepts."""
+    """Variations of the first input when it is a JSON object ``input_schema`` accepts.
+
+    Each is kept only if the schema rejects it, or accepts it for ``at-max-length``.
+    """
     schema = task.input_schema
     base = _object(first)
     if schema is None or base is None or not _valid(schema, base):
@@ -75,9 +83,8 @@ def _schema_cases(task: Task, first: str) -> list[tuple[str, str, str]]:
             wrong = {**base, name: WRONG[kind]}
             expected = HANDLE.format(f"input with {name!r} of the wrong type")
             cases.append(("wrong-type", wrong, expected))
-        if kind != "null" and not (isinstance(kind, list) and "null" in kind):
-            expected = HANDLE.format(f"input with {name!r} null")
-            cases.append(("null-field", {**base, name: None}, expected))
+        expected = HANDLE.format(f"input with {name!r} null")
+        cases.append(("null-field", {**base, name: None}, expected))
         limit = spec.get("maxLength")
         if isinstance(base[name], str) and isinstance(limit, int) and 0 < limit <= MAX_LENGTH:
             value = (base[name] or "x") * (limit // max(len(base[name]), 1) + 2)
@@ -85,7 +92,11 @@ def _schema_cases(task: Task, first: str) -> list[tuple[str, str, str]]:
             over = {**base, name: value[: limit + 1]}
             cases.append(("at-max-length", at, f"Do what the task describes: {task.description}"))
             cases.append(("over-max-length", over, HANDLE.format(f"input with {name!r} too long")))
-    return [(kind, json.dumps(value, ensure_ascii=False), why) for kind, value, why in cases]
+    return [
+        (kind, json.dumps(value, ensure_ascii=False), why)
+        for kind, value, why in cases
+        if _valid(schema, value) == (kind == "at-max-length")
+    ]
 
 
 def _object(text: str) -> dict[str, Any] | None:
@@ -99,7 +110,8 @@ def _object(text: str) -> dict[str, Any] | None:
 def _valid(schema: dict[str, Any], value: dict[str, Any]) -> bool:
     try:
         validator = validators.validator_for(schema, default=Draft202012Validator)
-        return bool(validator(schema).is_valid(value))
+        validator.check_schema(schema)
+        return bool(validator(schema, registry=Registry()).is_valid(value))  # no remote $ref
     except (
         SchemaError,
         UnknownType,

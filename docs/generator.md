@@ -50,10 +50,12 @@ tasks:
 
 When the task's first input is a JSON object that the schema accepts, the
 generator also derives from it, as JSON text: each required field missing, each
-typed field of the wrong type, each field `null` (unless the schema allows
-`null`), and each string with a `maxLength` at that length and one over. A
-schema that is not valid is reported by the [contract checks](contracts.md) and
-adds no edge cases.
+typed field of the wrong type, each field `null`, and each string with a
+`maxLength` at that length and one over. Each variation is kept only if the
+whole schema rejects it, or accepts it for the one at `maxLength`, so a field
+that allows `null` through `anyOf` gets no `null` case. A schema that is not
+valid is reported by the [contract checks](contracts.md) and adds no edge
+cases, and a `$ref` is resolved only inside the schema.
 
 ## Configuration
 
