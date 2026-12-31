@@ -8,6 +8,7 @@ Project rules for contributors and AI coding assistants. Any assistant that read
 - `uv sync --group dev --extra all` — install with every optional extra
 - `make check` — every CI gate in one go, check-only (no auto-fix)
 - `uv run pytest` — tests
+- `uv run pytest tests/runner/test_docker_daemon.py -m docker` — `DockerRunner` against a real daemon, left out by default
 - `uv run ruff check src/ tests/` — lint
 - `uv run ruff format src/ tests/` — format
 - `uv run mypy src/` — strict type check

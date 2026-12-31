@@ -72,7 +72,10 @@ needs: a variable such as `PATH` would replace the image's.
 | `mounts` | none | Host folders to mount, `{"recordings": "/recordings"}`, read-write. |
 
 Every container also runs with `--cap-drop ALL` and
-`--security-opt no-new-privileges`, and is removed when it ends.
+`--security-opt no-new-privileges`, and is removed when it ends. With no
+capabilities, even the container's root writes to a mounted folder only where
+its permissions let it: give the folder to the image's user, or make it
+writable by all.
 
 With no network, the agent can reach neither an LLM API nor the transport proxy
 on the host. Any live LLM call needs a network: `network="bridge"` for the API
@@ -93,5 +96,21 @@ Each container has a name, and when a run times out or is cancelled AgentAnvil
 kills it, not only the docker CLI, which would leave it running; a container it
 cannot kill, such as one created but never started, it removes with
 `docker rm --force`. It waits up to `kill_timeout_s` (10 s) for both; a cleanup
-that fails or takes longer is added to the result's stderr after `timeout`. A timed-out result has
-`timed_out=True` and `exit_code=-1`.
+that fails or takes longer is added to the result's stderr after `timeout`. A
+timed-out result has `timed_out=True` and `exit_code=-1`.
+
+## Testing against Docker
+
+The DockerRunner tests in the default suite use a fake docker CLI. The ones
+against a real daemon are marked `docker`, left out by default and skipped when
+no daemon answers:
+
+```bash
+uv run pytest tests/runner/test_docker_daemon.py -m docker -v
+```
+
+They build a small image from `tests/fixtures/docker_agents/echo/`, pulling
+`python:3.12-slim` the first time, and mount folders from pytest's temporary
+directory: with Colima or Docker Desktop on macOS, point `--basetemp` at a folder
+the VM mounts writable, such as one under your home. CI runs them in the `Docker`
+workflow when the runner changes, every night and on demand.
