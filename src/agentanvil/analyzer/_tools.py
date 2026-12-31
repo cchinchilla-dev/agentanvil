@@ -52,7 +52,8 @@ def _tool(**fields: Any) -> Tool:
     try:
         return Tool(**fields)
     except ValidationError:
-        return Tool(**{**fields, "parameters": None})
+        fields["parameters"] = None
+        return Tool(**fields)
 
 
 def _called(node: ast.expr) -> str | None:
