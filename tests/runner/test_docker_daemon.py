@@ -35,6 +35,8 @@ def containers() -> set[str]:
 
 
 def agent(folder: Path, code: str) -> Path:
+    """An agent in ``folder``, which a container with no capabilities can read."""
+    folder.chmod(0o755)
     path = folder / "agent.py"
     path.write_text(code, encoding="utf-8")
     return path
@@ -56,8 +58,10 @@ async def test_the_id_of_a_build_is_the_id_its_name_resolves_to(image: str, tmp_
     iidfile = tmp_path / "iid"
     built = docker("build", "--quiet", "--iidfile", str(iidfile), "--tag", TAG, str(CONTEXT))
     assert built.returncode == 0, built.stderr
-    assert iidfile.read_text(encoding="utf-8").strip() == image
-    assert await DockerRunner(image=TAG).digest() == image
+    tagged = iidfile.read_text(encoding="utf-8").strip()
+    assert tagged.startswith("sha256:")
+    assert await DockerRunner(image=TAG).digest() == tagged
+    assert await DockerRunner(image=tagged).digest() == tagged
     assert await DockerRunner(image=image).digest() == image
 
 

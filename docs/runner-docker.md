@@ -42,8 +42,9 @@ id, with `--pull=never`, so the image cannot change under a suite.
 
 The id differs between platforms: an image built on an arm64 Mac and the same
 one on an amd64 CI runner have different ids, so pin one per platform. A
-rebuild from the same `Dockerfile` is not bit-for-bit the same image either;
-to repeat a run, pin `image=<id>` instead of building again.
+rebuild from the same `Dockerfile` is not the same image either: with Docker's
+containerd image store each build gets a new id, even from its cache. To repeat
+a run, pin `image=<id>` instead of building again.
 
 ## The agent
 
@@ -73,9 +74,11 @@ needs: a variable such as `PATH` would replace the image's.
 
 Every container also runs with `--cap-drop ALL` and
 `--security-opt no-new-privileges`, and is removed when it ends. With no
-capabilities, even the container's root writes to a mounted folder only where
-its permissions let it: give the folder to the image's user, or make it
-writable by all.
+capabilities, even the container's root reads and writes a mounted folder only
+where its permissions let it: the agent's folder must be readable by the
+image's user, or by all (a folder only its owner can open, such as a `0700`
+temporary one, fails with "Permission denied"), and a folder the agent writes
+to must be writable by it.
 
 With no network, the agent can reach neither an LLM API nor the transport proxy
 on the host. Any live LLM call needs a network: `network="bridge"` for the API
