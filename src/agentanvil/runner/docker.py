@@ -32,12 +32,13 @@ class DockerRunner(Runner):
     ``command``, which replaces the image's entrypoint, so the id pins the
     environment, not the agent's code. The scenario goes in on stdin as with
     `SubprocessRunner`. The container has no network (``network="none"``), no
-    capabilities and no way to gain privileges. It never inherits this
-    process's environment: ``env`` sets its variables through an env file only
-    the run can read, never the docker CLI's arguments or environment. A run
-    that times out or is cancelled kills its container. Raises `RunnerError`
-    when the image cannot be found or built, the docker CLI is missing, or the
-    daemon cannot create the container.
+    capabilities and no way to gain privileges; ``user`` (``UID:GID``) runs it
+    as another user, such as the owner of the agent's folder. It never inherits
+    this process's environment: ``env`` sets its variables through an env file
+    only the run can read, never the docker CLI's arguments or environment. A
+    run that times out or is cancelled kills its container. Raises
+    `RunnerError` when the image cannot be found or built, the docker CLI is
+    missing, or the daemon cannot create the container.
     """
 
     name = "docker"
@@ -57,6 +58,7 @@ class DockerRunner(Runner):
         network: str = "none",
         cpu_limit: str | None = None,
         memory_limit: str | None = None,
+        user: str | None = None,
         docker_bin: list[str] | None = None,
     ) -> None:
         if (image is None) == (dockerfile is None):
@@ -71,6 +73,7 @@ class DockerRunner(Runner):
         self.network = network
         self.cpu_limit = cpu_limit
         self.memory_limit = memory_limit
+        self.user = user
         self.docker_bin = docker_bin or ["docker"]
         self._digest: str | None = None
         self._lock: anyio.Lock | None = None
@@ -156,6 +159,8 @@ class DockerRunner(Runner):
             cmd += ["--cpus", self.cpu_limit]
         if self.memory_limit is not None:
             cmd += ["--memory", self.memory_limit]
+        if self.user is not None:
+            cmd += ["--user", self.user]
         cmd += ["--volume", f"{folder}:{AGENT_DIR}:ro", "--workdir", AGENT_DIR]
         for host, inside in self.mounts.items():
             cmd += ["--volume", f"{Path(host).resolve()}:{inside}"]

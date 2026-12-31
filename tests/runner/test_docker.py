@@ -54,12 +54,12 @@ async def test_the_command_replaces_the_images_entrypoint(docker: FakeDocker) ->
     assert run[-5:] == ["--entrypoint", "python", IMAGE_ID, "-u", "/agent/echo.py"]
 
 
-async def test_limits_and_another_network_reach_docker(docker: FakeDocker) -> None:
-    runner = docker.runner(network="host", cpu_limit="1.5", memory_limit="512m")
+async def test_limits_a_user_and_another_network_reach_docker(docker: FakeDocker) -> None:
+    runner = docker.runner(network="host", cpu_limit="1.5", memory_limit="512m", user="1000:1000")
     await runner.run(agent_path=ECHO, scenario_json="{}", timeout_ms=10_000)
     flags = " ".join(docker.calls("run")[0])
     assert "--network host" in flags
-    assert "--cpus 1.5 --memory 512m" in flags
+    assert "--cpus 1.5 --memory 512m --user 1000:1000" in flags
 
 
 async def test_env_reaches_the_agent_through_a_file_it_deletes(docker: FakeDocker) -> None:

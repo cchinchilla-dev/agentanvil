@@ -26,6 +26,23 @@ result = await runner.run(
 print(result.image_digest)  # sha256:…
 ```
 
+## From the CLI
+
+`agentanvil run --runner docker` runs each scenario in a container, and the
+reports record the image id of every run:
+
+```bash
+agentanvil run agent.py -c contract.yaml --runner docker --image python:3.12-slim
+agentanvil run agent.py -c contract.yaml --runner docker --dockerfile agent/Dockerfile \
+    --network bridge --env OPENAI_API_KEY --user "$(id -u):$(id -g)"
+```
+
+`--image` or `--dockerfile` picks the image; `--network` (`none` by default),
+`--user` and `--env NAME`, once per variable of your environment the agent
+needs, set up the container. `--record` needs the default
+`--runner subprocess`, and `replay` always runs the agent as a subprocess: the
+recording proxy listens on this machine, where a container does not reach it.
+
 ## The image
 
 | Option | Meaning |
@@ -71,6 +88,7 @@ needs: a variable such as `PATH` would replace the image's.
 | `network` | `"none"` | The container's network. |
 | `cpu_limit`, `memory_limit` | none | `--cpus` and `--memory`. |
 | `mounts` | none | Host folders to mount, `{"recordings": "/recordings"}`, read-write. |
+| `user` | the image's | `UID:GID` the agent runs as, such as the owner of its folder. |
 
 Every container also runs with `--cap-drop ALL` and
 `--security-opt no-new-privileges`, and is removed when it ends. With no
@@ -78,7 +96,9 @@ capabilities, even the container's root reads and writes a mounted folder only
 where its permissions let it: the agent's folder must be readable by the
 image's user, or by all (a folder only its owner can open, such as a `0700`
 temporary one, fails with "Permission denied"), and a folder the agent writes
-to must be writable by it.
+to must be writable by it. `user` set to the owner's ids lets the agent read
+its folder, which stays read-only, and write to a mounted folder where that
+owner can write.
 
 With no network, the agent can reach neither an LLM API nor the transport proxy
 on the host. Any live LLM call needs a network: `network="bridge"` for the API
