@@ -13,7 +13,7 @@ from typer.testing import CliRunner, Result
 from agentanvil.cli import _runner
 from agentanvil.cli.main import app
 from agentanvil.runner import DockerRunner
-from tests.cli.test_run import read
+from tests.cli.test_run import ANSI, read
 from tests.runner.docker_fakes import FAKE, IMAGE_ID, FakeDocker, fake_docker
 
 AGENT = """
@@ -100,7 +100,7 @@ def test_run_refuses_runner_options_that_do_not_go_together(
 ) -> None:
     result = run(tmp_path, *options)
     assert result.exit_code == 2
-    assert message in " ".join(result.output.split())
+    assert message in " ".join(ANSI.sub("", result.output).replace("│", " ").split())
     assert not docker.calls("run")
 
 
