@@ -1,0 +1,45 @@
+name: Docker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/agentanvil/runner/**"
+      - "tests/runner/**"
+      - "tests/fixtures/docker_agents/**"
+      - "tests/fixtures/runner_agents/**"
+      - ".github/workflows/docker.yml"
+  pull_request:
+    paths:
+      - "src/agentanvil/runner/**"
+      - "tests/runner/**"
+      - "tests/fixtures/docker_agents/**"
+      - "tests/fixtures/runner_agents/**"
+      - ".github/workflows/docker.yml"
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  daemon:
+    name: DockerRunner against a real daemon
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: true
+      - run: docker version
+      - run: docker info --format '{{.Driver}} {{json .DriverStatus}}'
+      - run: uv sync --group dev
+      - run: uv run pytest tests/runner/test_docker_daemon.py -m docker -v

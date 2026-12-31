@@ -82,9 +82,10 @@ packages = ["src/agentanvil"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
-addopts = "-m 'not slow'"
+addopts = "-m 'not slow and not docker'"
 markers = [
     "slow: tests that take >1s (run with -m slow)",
+    "docker: tests against a real Docker daemon (run with -m docker)",
 ]
 
 [tool.coverage.run]
