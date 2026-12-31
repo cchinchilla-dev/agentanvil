@@ -122,6 +122,18 @@ def run(
         envvar="OPENAI_BASE_URL",
         help="With --record, where the agent's LLM calls go.",
     ),
+    runner: str = typer.Option("subprocess", help="Where the agent runs: subprocess or docker."),
+    image: str | None = typer.Option(None, help="Docker image to run the agent in, by name or id."),
+    dockerfile: Path | None = typer.Option(
+        None, exists=True, dir_okay=False, help="Dockerfile to build that image from instead."
+    ),
+    network: str | None = typer.Option(
+        None, help="Docker network of the agent's container  [default: none]"
+    ),
+    env: list[str] = typer.Option(
+        [], "--env", help="Variable of this environment the container gets (repeatable)."
+    ),
+    user: str | None = typer.Option(None, help="UID:GID the container runs as."),
     out_dir: Path = typer.Option(
         Path("agentanvil-results"), file_okay=False, help="Where the reports go."
     ),
@@ -134,7 +146,7 @@ def run(
     from pydantic import ValidationError
 
     from agentanvil.backends.direct import DirectBackend
-    from agentanvil.cli import _helpers
+    from agentanvil.cli import _helpers, _runner
     from agentanvil.evaluator import SingleJudge
     from agentanvil.pipeline import PipelineConfig, ProxyBoundary, load_scenarios
 
@@ -143,6 +155,15 @@ def run(
         raise typer.BadParameter("use --judge or --no-judge, not both")
     if scenarios is not None and max_per_category is not None:
         raise typer.BadParameter("use --scenarios or --max-per-category, not both")
+    agent_runner, agent_env = _runner.runner_from(
+        runner,
+        image=image,
+        dockerfile=dockerfile,
+        network=network,
+        env=env,
+        user=user,
+        record=record is not None,
+    )
     try:
         config = PipelineConfig(
             repeats=repeats,
@@ -189,6 +210,8 @@ def run(
                 judge=backend,
                 config=config,
                 boundary=boundary,
+                runner=agent_runner,
+                env=agent_env,
             )
         )
         _helpers.finish(

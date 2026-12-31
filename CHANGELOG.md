@@ -30,6 +30,9 @@
   `--max-per-category` of each (more only to cover every task, policy and edge kind) and picked by
   `--seed`; `generate` writes them as YAML for `--scenarios`, `analyze` prints an agent's profile
   as JSON, and `version` lists the installed extras and, for a git install, the commit.
+- `run --runner docker` (#13): evaluates the agent in a container with `DockerRunner`, on
+  `--image` or `--dockerfile`, with `--network`, `--user` and the variables named by `--env`;
+  each run's report records the image id. `DockerRunner` gains `user`.
 - Reports (#12): `reporter.render` writes a `SuiteResult` as JSON, complete and versioned, as
   Markdown for a pull request, within GitHub's comment limit, or as one HTML file with each failed
   run's trace; the readable two leave out the text a rule caught. `jinja2>=3.1` is required.

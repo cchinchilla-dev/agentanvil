@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import contextlib
 import os
-import shutil
-import sys
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -16,6 +14,7 @@ from pydantic import ValidationError
 
 from agentanvil.backends.direct import DirectBackend, ProviderName
 from agentanvil.backends.pricing import cost_for, has_price
+from agentanvil.cli import _runner
 from agentanvil.core.contract_checks import DiagnosticLevel, check_contract
 from agentanvil.core.contracts import AgentContract, PolicyCheck
 from agentanvil.core.models import OracleType, Scenario
@@ -31,7 +30,7 @@ from agentanvil.pipeline import (
 )
 from agentanvil.pipeline.results import no_verdict
 from agentanvil.reporter import ReportFormat, render
-from agentanvil.runner import SubprocessRunner
+from agentanvil.runner import Runner
 
 API_KEYS: dict[ProviderName, str] = {
     "openai": "OPENAI_API_KEY",
@@ -159,18 +158,20 @@ async def evaluate(
     judge: SingleJudge | None,
     config: PipelineConfig,
     boundary: ProxyBoundary | None,
+    runner: Runner | None = None,
+    env: dict[str, str] | None = None,
 ) -> SuiteResult:
-    """The suite with the agent as a subprocess of the ``python`` in PATH, or else of this one."""
-    python = shutil.which("python") or sys.executable
+    """The suite with the agent in ``runner``, by default a subprocess of this machine."""
     try:
         async with boundary or contextlib.nullcontext():
             return await run_scenarios(
                 contract,
                 scenarios,
                 agent,
-                runner=SubprocessRunner([python, "-u"]),
+                runner=runner or _runner.subprocess_runner(),
                 judge=judge,
                 config=config,
+                env=env,
                 boundary=boundary,
             )
     finally:

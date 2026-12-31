@@ -56,7 +56,7 @@ Implemented (0.1.x):
 - `analyzer/` — `analyze_agent` reads an agent's code with `ast`, never importing it, into an `AgentProfile` (`profile.py`): framework (`framework.py`), prompts and entry point (`ast_walker.py`), template fields and Jinja files (`_templates.py`), tools (`_tools.py`); see [docs/analyzer.md](docs/analyzer.md)
 - `generator/` — `generate` turns an `AgentContract` into scenarios, capped per category (`generate.py`): happy paths (`happy_path.py`), edge cases, from `input_schema` too (`edge_case.py`), and policy probes (`policy.py`); see [docs/generator.md](docs/generator.md)
 - `exceptions.py` — `AgentAnvilError` hierarchy
-- `cli/main.py` — Typer CLI (`version`, `validate`, `run`, `replay`, `proxy`, and `generate` and `analyze` from `cli/_inspect.py`); what they share is in `cli/_helpers.py`; the extras and commit `version` shows come from `cli/_version.py`
+- `cli/main.py` — Typer CLI (`version`, `validate`, `run`, `replay`, `proxy`, and `generate` and `analyze` from `cli/_inspect.py`); what they share is in `cli/_helpers.py`, the runner `run` picks in `cli/_runner.py`; the extras and commit `version` shows come from `cli/_version.py`
 
 Planned (after 0.2.0, roadmap #18): `K8sRunner`.
 
