@@ -7,12 +7,14 @@ on:
       - "src/agentanvil/runner/**"
       - "tests/runner/**"
       - "tests/fixtures/docker_agents/**"
+      - "tests/fixtures/runner_agents/**"
       - ".github/workflows/docker.yml"
   pull_request:
     paths:
       - "src/agentanvil/runner/**"
       - "tests/runner/**"
       - "tests/fixtures/docker_agents/**"
+      - "tests/fixtures/runner_agents/**"
       - ".github/workflows/docker.yml"
   schedule:
     - cron: "17 3 * * *"

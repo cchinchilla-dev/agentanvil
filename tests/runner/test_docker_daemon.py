@@ -31,7 +31,15 @@ def docker(*args: str, timeout: float = 600) -> subprocess.CompletedProcess[str]
 def containers() -> set[str]:
     """The names of every ``anvil-`` container the daemon has, running or not."""
     listed = docker("ps", "--all", "--filter", "name=anvil-", "--format", "{{.Names}}")
+    assert listed.returncode == 0, listed.stderr
     return set(listed.stdout.split())
+
+
+async def none_left_but(before: set[str]) -> None:
+    """Wait for the daemon to remove a killed container, which ``--rm`` does after the kill."""
+    with anyio.fail_after(10):
+        while not containers() <= before:
+            await anyio.sleep(0.2)
 
 
 def agent(folder: Path, code: str) -> Path:
@@ -136,7 +144,7 @@ async def test_a_run_that_times_out_leaves_no_container(image: str) -> None:
         agent_path=SLEEP, scenario_json="{}", timeout_ms=3000
     )
     assert (result.timed_out, result.stderr) == (True, "timeout")
-    assert containers() <= before
+    await none_left_but(before)
 
 
 async def test_a_cancelled_run_leaves_no_container(image: str) -> None:
@@ -150,7 +158,7 @@ async def test_a_cancelled_run_leaves_no_container(image: str) -> None:
             while containers() <= before:
                 await anyio.sleep(0.2)
         tg.cancel_scope.cancel()
-    assert containers() <= before
+    await none_left_but(before)
 
 
 async def test_a_container_already_gone_is_clean(image: str) -> None:
