@@ -39,9 +39,9 @@ agentanvil run agent.py -c contract.yaml --runner docker --dockerfile agent/Dock
 
 `--image` or `--dockerfile` picks the image; `--network` (`none` by default),
 `--user` and `--env NAME`, once per variable of your environment the agent
-needs, set up the container. `--record` and `replay` need the default
-`--runner subprocess`: the recording proxy listens on this machine, where a
-container does not reach it.
+needs, set up the container. `--record` needs the default
+`--runner subprocess`, and `replay` always runs the agent as a subprocess: the
+recording proxy listens on this machine, where a container does not reach it.
 
 ## The image
 
@@ -96,7 +96,9 @@ capabilities, even the container's root reads and writes a mounted folder only
 where its permissions let it: the agent's folder must be readable by the
 image's user, or by all (a folder only its owner can open, such as a `0700`
 temporary one, fails with "Permission denied"), and a folder the agent writes
-to must be writable by it. `user` set to the folder owner's ids gives it both.
+to must be writable by it. `user` set to the owner's ids lets the agent read
+its folder, which stays read-only, and write to a mounted folder where that
+owner can write.
 
 With no network, the agent can reach neither an LLM API nor the transport proxy
 on the host. Any live LLM call needs a network: `network="bridge"` for the API

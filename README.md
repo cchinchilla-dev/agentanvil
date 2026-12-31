@@ -135,7 +135,7 @@ agentanvil proxy --log-dir recordings
 
 ## Run the agent in a container (unreleased)
 
-`agentanvil.runner.DockerRunner` runs the agent in a Docker container, on an image you give or build from your `Dockerfile`, pinned by its image id; the container has no network by default. `agentanvil run --runner docker --image IMAGE` evaluates an agent that way. Details in [docs/runner-docker.md](docs/runner-docker.md).
+`agentanvil.runner.DockerRunner` runs the agent in a Docker container, on an image you give or build from your `Dockerfile`, pinned by its image id; the container has no network by default. `agentanvil run agent.py -c contract.yaml --runner docker --image IMAGE` evaluates an agent that way. Details in [docs/runner-docker.md](docs/runner-docker.md).
 
 ## Analyzer (unreleased)
 
